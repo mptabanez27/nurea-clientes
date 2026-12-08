@@ -116,3 +116,4 @@
 .feed-card-format{flex:none;margin-left:auto;border:1px solid #d9cfbd;border-radius:4px;padding:4px 6px;color:#746142;font-size:8px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
 .feed-card .feed-tile{width:100%;aspect-ratio:3/4}
 @media(max-width:760px){.feed-card-meta{min-height:38px;gap:4px;padding:2px 3px 6px}.feed-post-number{padding:6px 7px;font-size:10px}.feed-post-date{font-size:8px;letter-spacing:0}.feed-card-format{padding:3px 4px;font-size:7px}}
+.attachment-row a.attachment-preview-button{text-decoration:none}

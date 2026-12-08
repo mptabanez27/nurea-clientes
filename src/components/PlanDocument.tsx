@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Download, FileText, Upload, Trash2 } from "lucide-react";
 import { MonthCycle, todayStamp } from "@/lib/demo";
 import { getLocalFile, saveLocalFile } from "@/lib/localFiles";
+import { downloadHref } from "@/lib/media";
 
 type Plan = MonthCycle["plan"];
 export default function PlanDocument({ plan, monthKey, team, onChange }: { plan: Plan; monthKey: string; team: boolean; onChange: (update: (plan: Plan) => Plan) => void }) {
@@ -55,7 +56,7 @@ export default function PlanDocument({ plan, monthKey, team, onChange }: { plan:
   }
   return <div className="plan-document">
     <div className="document-actions">
-      {source && <a className="outline-button" href={source} download={plan.file?.name ?? "planejamento-exemplo.png"}><Download size={16} /> Baixar {example ? "exemplo" : "arquivo"}</a>}
+      {source && <a className="outline-button" href={downloadHref(source, plan.file?.name ?? "planejamento-exemplo.png")} download={plan.file?.name ?? "planejamento-exemplo.png"} target="_blank" rel="noopener noreferrer"><Download size={16} /> Baixar {example ? "exemplo" : "arquivo"}</a>}
       {team && <><input ref={input} type="file" accept="image/*,application/pdf" className="sr-only" aria-label="Arquivo do planejamento" onChange={event => { void upload(event.target.files?.[0]); event.target.value = ""; }} /><button className="primary-button" disabled={saving} onClick={() => input.current?.click()}><Upload size={16} /> {saving ? "Salvando…" : source || plan.file ? "Substituir arquivo" : "Adicionar planejamento"}</button>
       {(plan.file || example) && <button className="outline-button danger-button" disabled={saving} onClick={() => {
         if (!window.confirm("Remover o planejamento deste mês? A aprovação será cancelada. Você poderá enviar outro arquivo.")) return;

@@ -168,6 +168,14 @@ export default function Portal({
     return response;
   }
   const workspace = workspaces[clientId] ?? initialWorkspaces[defaultClientId];
+  // Versão mais recente dos posts, para que várias alterações seguidas (ex.: envio de
+  // vários anexos) partam do estado atual e não de uma cópia antiga da tela.
+  const latestContentsRef = useRef<{ key: string; contents: Content[] }>({ key: "", contents: [] });
+  const contentsKey = `${clientId}:${workspace.monthKey ?? "2026-09"}`;
+  if (latestContentsRef.current.key !== contentsKey || latestContentsRef.current.contents !== workspace.contents) {
+    latestContentsRef.current = { key: contentsKey, contents: workspace.contents };
+  }
+  const contentSaveQueue = useRef<Map<string, Promise<unknown>>>(new Map());
   const logoUrl = logoPreview && logoPreview.id === workspace.logoFileId ? logoPreview.url : null;
   const activeMonthKey = workspace.monthKey ?? "2026-09";
   const monthKeys = Array.from(
@@ -557,19 +565,30 @@ export default function Portal({
   }
 
   function updateContent(id: string, transform: (content: Content) => Content) {
-    const before = workspace.contents.find((content) => content.id === id);
+    const latest = latestContentsRef.current.contents;
+    const before = latest.find((content) => content.id === id);
     if (!before) return;
     const transformed = transform(before);
-    const nextNumber = Math.max(workspace.nextPostNumber ?? 1, workspace.contents.reduce((max, item) => Math.max(max, item.postNumber ?? 0), 0) + 1);
+    const nextNumber = Math.max(workspace.nextPostNumber ?? 1, latest.reduce((max, item) => Math.max(max, item.postNumber ?? 0), 0) + 1);
     const updated = transformed.format === "story" || transformed.postNumber ? transformed : { ...transformed, postNumber: nextNumber };
+    latestContentsRef.current = { ...latestContentsRef.current, contents: latest.map((content) => content.id === id ? updated : content) };
     setWorkspace((current) => ({ ...current, contents: current.contents.map((content) => content.id === id ? updated : content) }));
-    checkedApi("/api/contents", {
+    // Gravações do mesmo post vão em fila, para a mais recente nunca ser sobrescrita por uma anterior.
+    const previousSave = contentSaveQueue.current.get(id) ?? Promise.resolve();
+    const save = previousSave.catch(() => {}).then(() => checkedApi("/api/contents", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ clientId, monthKey: activeMonthKey, content: updated }),
-    }).catch((error) => {
-      setWorkspace((current) => ({ ...current, contents: current.contents.map((content) => content.id === id ? before : content) }));
+    })).catch((error) => {
+      // Desfaz na tela só se nenhuma alteração mais nova foi feita depois desta.
+      setWorkspace((current) => ({ ...current, contents: current.contents.map((content) => content === updated ? before : content) }));
+      if (latestContentsRef.current.contents.includes(updated)) {
+        latestContentsRef.current = { ...latestContentsRef.current, contents: latestContentsRef.current.contents.map((content) => content === updated ? before : content) };
+      }
       setSyncFeedback(error instanceof Error ? error.message : "Não foi possível salvar o post.");
+    }).finally(() => {
+      if (contentSaveQueue.current.get(id) === save) contentSaveQueue.current.delete(id);
     });
+    contentSaveQueue.current.set(id, save);
   }
 
   async function actionOnContent(id: string, status: ContentStatus, action: string, note?: string, author?: string): Promise<boolean> {
@@ -624,8 +643,8 @@ export default function Portal({
         }
         savedMedia.push({ id, name: file.name, type: file.type, size: file.size, addedAt: todayStamp(), url: fileUrl });
       }
-    } catch {
-      setNewMediaError("Não foi possível salvar a mídia.");
+    } catch (error) {
+      setNewMediaError(`Não foi possível salvar a mídia.${error instanceof Error && error.message ? ` Motivo: ${error.message}` : ""}`);
       setNewSaving(false);
       return;
     }

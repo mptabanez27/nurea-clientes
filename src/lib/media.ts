@@ -24,3 +24,10 @@ export function validateMediaFiles(files: File[], format: ContentFormat): string
   }
   return null;
 }
+
+// Navegadores ignoram o atributo `download` em links de outro domínio (o Storage),
+// e abririam o arquivo no lugar do portal. O Supabase força o download com ?download=.
+export function downloadHref(url: string, name: string) {
+  if (!/^https?:\/\//.test(url) || !url.includes("/storage/v1/object/public/")) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}download=${encodeURIComponent(name)}`;
+}

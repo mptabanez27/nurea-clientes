@@ -211,6 +211,16 @@ export async function createMonthCycleRecord(clientId: string, monthKey: string)
   return data;
 }
 
+// O banco não guarda o tipo do arquivo do planejamento; deduz pela extensão.
+function planFileType(name?: string | null, url?: string | null): string {
+  const source = `${name || ""} ${url || ""}`.toLowerCase();
+  const ext = source.match(/\.([a-z0-9]+)(?=[?#\s]|$)/g)?.map((m) => m.slice(1)) ?? [];
+  if (ext.includes("pdf")) return "application/pdf";
+  const image: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", avif: "image/avif", heic: "image/heic" };
+  for (const e of ext) if (image[e]) return image[e];
+  return "application/pdf";
+}
+
 // Carregar o workspace completo de um cliente (ciclos, plano, posts)
 export async function loadWorkspaceData(
   clientId: string,
@@ -245,7 +255,7 @@ export async function loadWorkspaceData(
             ? {
                 id: c.id,
                 name: c.plan_file_name || "Planejamento editorial",
-                type: "application/pdf",
+                type: planFileType(c.plan_file_name, c.plan_file_url),
                 size: 0,
                 addedAt: c.created_at,
                 url: c.plan_file_url,
@@ -346,7 +356,10 @@ export async function loadWorkspaceData(
     const coverUrl = coverAttachment?.url ?? videoItem?.coverUrl ?? (rawMedia.find((m: any) => m.coverUrl)?.coverUrl);
     const coverFileId = coverAttachment?.id ?? videoItem?.coverFileId ?? (rawMedia.find((m: any) => m.coverFileId)?.coverFileId);
 
-    const primaryMedia = row.format === "reels"
+    const flagged = rawMedia.some((m: any) => typeof m.isPrimary === "boolean");
+    const primaryMedia = flagged
+      ? rawMedia.filter((m: any) => m.isPrimary)
+      : row.format === "reels"
       ? (rawMedia.filter((m: any) => m.type?.startsWith("video/")).length > 0 ? rawMedia.filter((m: any) => m.type?.startsWith("video/")) : rawMedia)
       : row.format === "carrossel"
       ? (rawMedia.filter((m: any) => !m.name?.startsWith("Capa · ") && m.type?.startsWith("image/")).length > 0 ? rawMedia.filter((m: any) => !m.name?.startsWith("Capa · ") && m.type?.startsWith("image/")) : rawMedia)
@@ -471,7 +484,9 @@ export async function saveContentRecord(
         }
       }
     }
-    record.media_urls = Array.from(mergedMap.values());
+    // Marca o que é mídia principal, para que a leitura não confunda anexos com a mídia do post.
+    const primaryIds = new Set(mediaList.filter((item) => item && item.id).map((item) => item.id));
+    record.media_urls = Array.from(mergedMap.values()).map((item) => ({ ...item, isPrimary: primaryIds.has(item.id) }));
   }
   if (content.postNumber !== undefined) record.post_number = content.postNumber;
 
@@ -571,6 +586,7 @@ export async function updatePlanStatusRecord(
   exampleRemoved?: boolean
 ) {
   const admin = getSupabaseAdmin();
+  await createMonthCycleRecord(clientId, monthKey);
   const { data: previous, error: lookupError } = await admin.from("month_cycles")
     .select("plan_status, plan_version, plan_file_url, plan_example_removed")
     .eq("client_id", clientId).eq("month_key", monthKey).single();

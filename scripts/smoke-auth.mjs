@@ -15,6 +15,7 @@ await expectStatus("/api/clients", {}, 401);
 await expectStatus("/api/workspace?clientId=teste", {}, 401);
 await expectStatus("/api/contents", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }, 401);
 await expectStatus("/api/upload", { method: "POST" }, 401);
+await expectStatus("/api/upload/sign", { method: "POST" }, 401);
 
 const login = await expectStatus("/api/admin/login", {
   method: "POST", headers: { "Content-Type": "application/json" },

@@ -26,6 +26,17 @@ Ao identificar um problema, acrescente data, ambiente, passos para reproduzir, r
 
 ## Resolvido em 08/12/2026
 
+Revisão de envio, gravação e prévia (08/12/2026, código; sem teste no ambiente publicado):
+
+- **Envio acima de ~4,5 MB falhava em produção (P0):** o portal roda na Vercel, que recusa corpos de requisição acima de ~4,5 MB, e todo arquivo passava por `/api/upload`. Vídeos, PDFs e imagens grandes não chegavam ao Storage. Corrigido: `/api/upload/sign` (só Equipe) valida tipo/tamanho e devolve URL assinada; o navegador envia direto ao Supabase. Pendente: confirmar o limite de tamanho do bucket `midias` (no plano gratuito do Supabase o limite global é 50 MB) e testar um vídeo grande no portal publicado.
+- **Vários anexos enviados de uma vez: só o último ficava salvo (P1):** cada arquivo era gravado a partir de uma cópia antiga do post, apagando os anteriores. Corrigido: alterações partem do estado mais recente e as gravações do mesmo post vão em fila.
+- **Mídia removida ou trocada voltava após recarregar (P1):** mídia principal e anexos são gravados juntos em `media_urls`; remover/trocar a mídia não a tirava dos anexos, e a leitura reclassificava tudo por tipo (anexos de vídeo viravam mídia do Reels, imagens anexas viravam slides do carrossel). Corrigido: cada item grava `isPrimary`; remoção e troca limpam as duas listas. Registros antigos usam a regra anterior até a próxima edição.
+- **Planejamento em imagem não aparecia após recarregar (P1):** o banco não guarda o tipo e a leitura marcava todo arquivo como PDF. Corrigido: tipo deduzido pela extensão.
+- **Planejamento de mês sem ciclo no banco falhava ao salvar (P2):** agora o ciclo é criado antes da atualização.
+- **Clicar no vídeo podia tocar e pausar no mesmo clique (P2):** o player tratava o clique além dos controles nativos. Corrigido.
+- **Baixar arquivo abria o arquivo no lugar do portal (P2):** o atributo `download` é ignorado para o domínio do Storage. Corrigido com `?download=` e nova aba; anexos PDF/documentos agora abrem em nova aba para consulta.
+- **Miniatura preta de vídeo na grade em alguns celulares (P2):** vídeos sem capa agora carregam o quadro de 0,1 s.
+
 - **Pré-visualização de vídeo enviado abria o vídeo de exemplo (flor):** enviar um vídeo (mídia principal ou anexo) e abrir a pré-visualização no detalhe. Esperado: tocar o arquivo enviado. Observado: `MediaPreview` usava `/sample-reel.mp4` sempre que a URL do arquivo não estava disponível — enquanto o arquivo local carregava ou quando o vídeo só existia no IndexedDB de outro navegador (upload salvo sem URL do Storage, como ocorre em `next dev` quando o envio falha). Corrigido: o exemplo só aparece em Reels sem nenhum arquivo; com arquivo, mostra “Carregando vídeo…” ou um aviso para reenviar. Pendente: confirmar no ambiente publicado se algum vídeo foi salvo sem URL e reenviá-lo; testar envio de vídeos grandes pela rota `/api/upload` na hospedagem atual (plataformas serverless podem limitar o corpo da requisição).
 
 ## Resolvido em 28/09/2026

@@ -28,7 +28,8 @@ O isolamento agora é aplicado no código das APIs. A produção ainda depende d
 - [x] Identificar a simulação do Instagram e retirar controles simulados que pareciam operacionais.
 - [x] Manter a reordenação no modo Equipe apenas por arrastar e soltar os cards, preservando a regra de numeração atual por decisão do usuário.
 - [x] Mostrar meses existentes e criar um ciclo somente após ação explícita da equipe.
-- [x] Exigir planejamento aprovado para criar novos posts; revisar exceções operacionais no piloto.
+- [x] ~~Exigir planejamento aprovado para criar novos posts~~ — removido em 08/12/2026 a pedido do usuário; conteúdos podem ser criados sem planejamento.
+- [ ] Testar no portal publicado o envio direto ao Storage (vídeo > 5 MB, PDF de planejamento, vários anexos de uma vez) e conferir o limite de tamanho do bucket `midias` no Supabase.
 - [ ] Fazer auditoria de acessibilidade e do fluxo mobile no painel publicado, seguida de teste com clientes piloto.
 - [x] Mostrar `@studiorosebrighenti` na simulação e alternar entre mês selecionado e todos os conteúdos disponíveis ao cliente no portal.
 

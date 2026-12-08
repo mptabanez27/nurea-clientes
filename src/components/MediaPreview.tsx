@@ -81,7 +81,15 @@ export function InteractiveVideoPlayer({
   const showCover = Boolean(poster) && !hasPlayed;
 
   return (
-    <div className="interactive-video-player" onClick={handlePlayToggle}>
+    <div
+      className="interactive-video-player"
+      onClick={(event) => {
+        // Cliques no próprio vídeo já são tratados pelos controles nativos;
+        // tratar de novo aqui faria o vídeo tocar e pausar no mesmo clique.
+        if (event.target === videoRef.current) return;
+        handlePlayToggle(event);
+      }}
+    >
       <video
         ref={videoRef}
         key={src}
@@ -303,7 +311,7 @@ export default function MediaPreview({ content, brand, mode = "grid", slideIndex
                 style={transformStyle}
               />
             ) : (
-              <video key={url} src={url} poster={effectiveCover} muted playsInline preload="metadata" aria-hidden="true" style={transformStyle} />
+              <video key={url} src={url.startsWith("blob:") ? url : `${url}#t=0.1`} muted playsInline preload="metadata" aria-hidden="true" style={transformStyle} />
             )}
             {mode !== "detail" && (
               <span className="media-video-mark" aria-hidden="true">

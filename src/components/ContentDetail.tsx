@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, Bookmark, CalendarDays, Check, CheckCircle2, Che
 import MediaPreview from "./MediaPreview";
 import { Attachment, Content, ContentFormat, ContentStatus, formatActivityDate, formatLabel, statusLabel, todayStamp } from "@/lib/demo";
 import { deleteLocalFile, getLocalFile, saveLocalFile } from "@/lib/localFiles";
-import { mediaAccept, mediaIsCompatible, validateMediaFiles } from "@/lib/media";
+import { downloadHref, mediaAccept, mediaIsCompatible, validateMediaFiles } from "@/lib/media";
 
 type Props = {
   content: Content;
@@ -220,17 +220,23 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
         }
         savedItems.push({ id, name: file.name, type: file.type, size: file.size, addedAt: todayStamp(), url: fileUrl });
       }
-    } catch {
-      setEditMediaError("Não foi possível salvar a mídia.");
+    } catch (error) {
+      setEditMediaError(`Não foi possível salvar a mídia.${error instanceof Error && error.message ? ` Motivo: ${error.message}` : ""}`);
       setEditSaving(false);
       return;
     }
     onUpdate((current) => {
       const media = editMediaFiles.length ? savedItems : editExistingMedia;
+      // Mídias retiradas ou trocadas também saem dos anexos; senão voltariam ao recarregar.
+      const keptIds = new Set(media.map((item) => item.id));
+      const removedIds = new Set((current.media ?? []).filter((item) => !keptIds.has(item.id)).map((item) => item.id));
+      const remainingAttachments = (current.attachments ?? []).filter((item) => !removedIds.has(item.id));
+      const attachmentIds = new Set(remainingAttachments.map((item) => item.id));
+      const attachments = [...remainingAttachments, ...media.filter((item) => !attachmentIds.has(item.id))];
       return {
         ...(materialChanged ? revision(current, "Conteúdo alterado. Nova aprovação necessária.") : { ...current, activity: [{ id: uid(), author: "Equipe Nurea", action: "Dados de publicação atualizados", at: todayStamp(), version: current.version }, ...current.activity] }),
         category: editCategory.trim(), publishedUrl: editPublishedUrl.trim() || undefined, sharedToStory: editShared,
-        title: editTitle.trim(), date: editDate, format: editFormat, caption: editCaption.trim(), cta: "", media,
+        title: editTitle.trim(), date: editDate, format: editFormat, caption: editCaption.trim(), cta: "", media, attachments,
         slides: editFormat === "carrossel" ? (media?.length ? undefined : current.slides ?? [editTitle.trim()]) : undefined,
       };
     });
@@ -271,7 +277,11 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
     const item = content.attachments?.find((attachment) => attachment.id === id);
     if (!item || !window.confirm(`Remover ${item.name}?`)) return;
     if (selectedAttachmentId === id) setSelectedAttachmentId(null);
-    onUpdate((current) => ({ ...revision(current, `Anexo removido: ${item.name}`), attachments: (current.attachments ?? []).filter((attachment) => attachment.id !== id) }));
+    onUpdate((current) => ({
+      ...revision(current, `Anexo removido: ${item.name}`),
+      attachments: (current.attachments ?? []).filter((attachment) => attachment.id !== id),
+      media: (current.media ?? []).filter((attachment) => attachment.id !== id),
+    }));
     try { await deleteLocalFile(id); if (item.type.startsWith("video/")) await deleteLocalFile(`poster:${id}`); if (item.coverFileId) await deleteLocalFile(item.coverFileId); } catch { setFileError("O anexo saiu da publicação, mas não foi removido do armazenamento local."); }
   }
   async function uploadVideoCover(event: ChangeEvent<HTMLInputElement>) {
@@ -586,13 +596,29 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
                           </span>
                         </button>
                       ) : (
-                        <>
-                          <span className="attachment-icon"><Paperclip size={20} /></span>
-                          <div>
-                            <strong>{item.name}</strong>
-                            <small>{(item.size / 1024 / 1024).toFixed(1)} MB · Arquivo</small>
-                          </div>
-                        </>
+                        (attachmentUrls[item.id] || item.url) ? (
+                          <a
+                            className="attachment-preview-button"
+                            href={attachmentUrls[item.id] || item.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Abrir ${item.name} em nova aba`}
+                          >
+                            <span className="attachment-icon"><Paperclip size={20} /></span>
+                            <span className="attachment-copy">
+                              <strong>{item.name}</strong>
+                              <small>{(item.size / 1024 / 1024).toFixed(1)} MB · {item.type === "application/pdf" ? "PDF · toque para abrir" : "Arquivo · toque para abrir"}</small>
+                            </span>
+                          </a>
+                        ) : (
+                          <>
+                            <span className="attachment-icon"><Paperclip size={20} /></span>
+                            <div>
+                              <strong>{item.name}</strong>
+                              <small>{(item.size / 1024 / 1024).toFixed(1)} MB · Arquivo</small>
+                            </div>
+                          </>
+                        )
                       )}
                       {coverVideo && isImage && role === "equipe" && (
                         isCurrentCover ? (
@@ -611,7 +637,7 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
                         )
                       )}
                       {(attachmentUrls[item.id] || item.url) && (
-                        <a href={attachmentUrls[item.id] || item.url} download={item.name} aria-label={`Baixar ${item.name}`}>
+                        <a href={downloadHref(attachmentUrls[item.id] || item.url!, item.name)} download={item.name} target="_blank" rel="noopener noreferrer" aria-label={`Baixar ${item.name}`}>
                           <Download size={18} />
                         </a>
                       )}
