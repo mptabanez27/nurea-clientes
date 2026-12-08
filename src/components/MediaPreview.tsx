@@ -128,6 +128,7 @@ export default function MediaPreview({ content, brand, mode = "grid", slideIndex
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [posters, setPosters] = useState<Record<string, string>>({});
   const [coverBlobUrl, setCoverBlobUrl] = useState<string | null>(null);
+  const [filesResolved, setFilesResolved] = useState(false);
 
   const coverAttachment =
     (content.coverFileId ? content.attachments?.find((a) => a.id === content.coverFileId) : null) ||
@@ -169,6 +170,7 @@ export default function MediaPreview({ content, brand, mode = "grid", slideIndex
     const created: string[] = [];
     setUrls({});
     setPosters({});
+    setFilesResolved(false);
     Promise.all(
       items.map(async (item) => {
         if (item.url) {
@@ -209,11 +211,16 @@ export default function MediaPreview({ content, brand, mode = "grid", slideIndex
       })
     )
       .then((entries) => {
-        if (active) setUrls(Object.fromEntries(entries.filter((entry): entry is readonly [string, string] => entry !== null)));
-        else created.forEach(URL.revokeObjectURL);
+        if (active) {
+          setUrls(Object.fromEntries(entries.filter((entry): entry is readonly [string, string] => entry !== null)));
+          setFilesResolved(true);
+        } else created.forEach(URL.revokeObjectURL);
       })
       .catch(() => {
-        if (active) setUrls({});
+        if (active) {
+          setUrls({});
+          setFilesResolved(true);
+        }
       });
     return () => {
       active = false;
@@ -241,7 +248,7 @@ export default function MediaPreview({ content, brand, mode = "grid", slideIndex
         }
       : undefined;
 
-  // Detail mode with video (either uploaded or fallback demo)
+  // Detail mode with video
   if (mode === "detail" && isVideo) {
     if (url) {
       return (
@@ -255,7 +262,21 @@ export default function MediaPreview({ content, brand, mode = "grid", slideIndex
         </div>
       );
     }
-    // Fallback sample video for Reels when no file is uploaded yet
+    // Há um vídeo enviado, mas o arquivo ainda está carregando ou não está acessível:
+    // nunca substituir pelo vídeo de exemplo.
+    if (item) {
+      return (
+        <div className="media-preview media-preview-detail media-preview-video-pending">
+          {effectiveCover && <img src={effectiveCover} alt="" style={transformStyle} />}
+          <span className="video-demo-tag" role="status">
+            {filesResolved
+              ? "Não foi possível abrir este vídeo. Envie o arquivo novamente."
+              : "Carregando vídeo…"}
+          </span>
+        </div>
+      );
+    }
+    // Reels sem nenhum arquivo enviado: vídeo demonstrativo identificado como tal
     return (
       <div className="media-preview media-preview-detail">
         <InteractiveVideoPlayer

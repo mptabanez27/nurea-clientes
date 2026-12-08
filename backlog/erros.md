@@ -24,6 +24,10 @@ Atualização desta revisão: a proteção das rotas, a remoção persistente do
 
 Ao identificar um problema, acrescente data, ambiente, passos para reproduzir, resultado esperado, resultado observado, impacto e estado. Não registre credenciais nem dados reais de clientes.
 
+## Resolvido em 08/12/2026
+
+- **Pré-visualização de vídeo enviado abria o vídeo de exemplo (flor):** enviar um vídeo (mídia principal ou anexo) e abrir a pré-visualização no detalhe. Esperado: tocar o arquivo enviado. Observado: `MediaPreview` usava `/sample-reel.mp4` sempre que a URL do arquivo não estava disponível — enquanto o arquivo local carregava ou quando o vídeo só existia no IndexedDB de outro navegador (upload salvo sem URL do Storage, como ocorre em `next dev` quando o envio falha). Corrigido: o exemplo só aparece em Reels sem nenhum arquivo; com arquivo, mostra “Carregando vídeo…” ou um aviso para reenviar. Pendente: confirmar no ambiente publicado se algum vídeo foi salvo sem URL e reenviá-lo; testar envio de vídeos grandes pela rota `/api/upload` na hospedagem atual (plataformas serverless podem limitar o corpo da requisição).
+
 ## Resolvido em 28/09/2026
 
 - **Card do feed sem número de post:** no protótipo local, a prévia de um registro salvo sem `postNumber` exibia `POST —` (referência visual enviada em 28/09/2026). Esperado: toda publicação do feed ter número fixo. A grade agora preenche números ausentes, ordena pelo número e apresenta POST em destaque; novos registros recebem o próximo número. Impacto: identificação inconsistente das publicações para conversa com o cliente. Estado: corrigido no código; não foi feito teste automatizado.

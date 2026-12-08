@@ -470,6 +470,22 @@ img{max-width:100%}
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
 }
 
+.media-preview-video-pending {
+  background: #1d2b25;
+}
+
+.media-preview-video-pending img {
+  position: absolute;
+  inset: 0;
+  opacity: 0.55;
+}
+
+.media-preview-video-pending .video-demo-tag {
+  position: relative;
+  margin: 0 16px;
+  text-align: center;
+}
+
 /* Cover Framing Modal (Proporção 3:4) */
 .cover-modal-backdrop {
   position: fixed;
