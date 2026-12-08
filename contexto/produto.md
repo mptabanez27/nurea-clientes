@@ -8,7 +8,7 @@ Um portal para a agência Nurea apresentar o planejamento mensal, mostrar os con
 
 1. A equipe cria e envia o planejamento mensal em arte/PDF.
 2. O cliente aprova o planejamento ou pede revisão. Uma aprovação válida basta; registrar autor, data e versão. Silêncio não significa aprovação.
-3. Só após a aprovação do planejamento começa a produção das peças.
+3. A produção das peças normalmente segue a aprovação do planejamento, mas o portal **não** exige planejamento salvo ou aprovado para cadastrar conteúdos (decisão de 08/12/2026).
 4. Cada peça passa por revisão interna, aprovação do cliente, eventuais ajustes, agendamento e publicação. Aprovar o planejamento **não** aprova as peças finais.
 5. A equipe avisa o cliente pelo WhatsApp quando há algo para analisar. Notificações automáticas não são requisito inicial.
 6. Um pedido de ajuste pertence a uma versão de uma peça, com comentário obrigatório. Depois do ajuste, nova versão e nova revisão/aprovação quando material.
@@ -60,5 +60,5 @@ O portal usa Next.js e Supabase com painel de equipe e links exclusivos por clie
 
 - Mantemos a numeração de POST 1, POST 2 etc. e sua regra atual de reordenação, conforme a última orientação do usuário.
 - A prévia em grade da Studio Rose mostra `@studiorosebrighenti`. O seletor compacto oferece o mês escolhido ou os conteúdos disponíveis ao cliente em todos os meses do portal, em ordem de data mais recente; a seleção de uma peça de outro mês abre seu detalhe no ciclo correspondente. Isso não indica publicação no Instagram.
-- A equipe precisa anexar um documento real antes de enviar o planejamento. O exemplo ilustrativo nunca habilita o envio. A produção de novas peças começa após aprovação do planejamento.
+- A equipe precisa anexar um documento real antes de enviar o planejamento. O exemplo ilustrativo nunca habilita o envio. Desde 08/12/2026, a equipe pode cadastrar peças em qualquer mês, com ou sem planejamento salvo/aprovado.
 - Ações no histórico são corrigidas por novos eventos visíveis, sem apagar a decisão original.
