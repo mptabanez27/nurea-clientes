@@ -25,7 +25,10 @@ export async function POST(req: NextRequest) {
     if (lookupError || existing?.month_key !== monthKey) return NextResponse.json({ error: "Conteúdo não encontrado neste mês." }, { status: 404 });
     if (identity.role === "cliente") {
       const comment = existing.status !== "producao" && action === "Comentário" && status === existing.status && String(note || "").trim();
-      const decision = existing.status === "aguardando" && (status === "aprovado" || (status === "ajuste" && String(note || "").trim()));
+      // Aprovar só quando aguarda aprovação; pedir ajuste quantas vezes quiser (exceto em preparação).
+      const approval = existing.status === "aguardando" && status === "aprovado";
+      const adjustment = existing.status !== "producao" && status === "ajuste" && String(note || "").trim();
+      const decision = approval || adjustment;
       if (!comment && !decision) return NextResponse.json({ error: "Esta ação não está disponível para o cliente." }, { status: 403 });
     }
 

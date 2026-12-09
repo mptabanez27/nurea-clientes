@@ -20,6 +20,7 @@ type Props = {
   onNavigate: (direction: -1 | 1) => void;
   onUpdate: (transform: (content: Content) => Content) => void;
   onActivityAdded: (activity: Content["activity"][number]) => void;
+  onActivityChanged: (activityId: string, next: Content["activity"][number] | null) => void;
   onAction: (status: ContentStatus, action: string, note?: string, author?: string) => Promise<boolean>;
 };
 
@@ -48,7 +49,7 @@ function revision(content: Content, note: string): Content {
   };
 }
 
-export default function ContentDetail({ content, clientName, clientLogo, clientSlug, role, position, total, onClose, onDelete, onNavigate, onUpdate, onActivityAdded, onAction }: Props) {
+export default function ContentDetail({ content, clientName, clientLogo, clientSlug, role, position, total, onClose, onDelete, onNavigate, onUpdate, onActivityAdded, onActivityChanged, onAction }: Props) {
   const captionRef = useRef<HTMLDivElement>(null);
   const attachmentsRef = useRef<HTMLDivElement>(null);
   const [commentOpen, setCommentOpen] = useState(false);
@@ -103,40 +104,32 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
     if (!editActivityAuthor.trim() || !editActivityAction.trim()) return;
     const original = content.activity.find((item) => item.id === activityId);
     if (!original) return;
-    const note = `Retifica o registro de ${original.author} em ${formatActivityDate(original.at)} (${original.action}). Autor correto: ${editActivityAuthor.trim()}. ${editActivityNote.trim()}`.trim();
-    const action = `Correção: ${editActivityAction.trim()}`;
+    const next = { ...original, author: editActivityAuthor.trim(), action: editActivityAction.trim(), note: editActivityNote.trim() || undefined };
     try {
       const response = await fetch("/api/activities", {
-        method: "POST",
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contentId: content.id, author: "Equipe Nurea", action, note, version: content.version }),
+        body: JSON.stringify({ id: activityId, author: next.author, action: next.action, note: next.note ?? null }),
       });
-      if (!response.ok) throw new Error("A correção não foi salva.");
-      const data = await response.json();
-      onActivityAdded({ id: data.id, author: "Equipe Nurea", action, note, at: todayStamp(), version: content.version });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || "A alteração não foi salva.");
+      onActivityChanged(activityId, next);
       setEditingActivityId(null);
-      setFeedback("Correção registrada no histórico.");
+      setFeedback("Registro atualizado.");
     } catch (err) {
-      setFeedback(err instanceof Error ? err.message : "Não foi possível registrar a correção.");
+      setFeedback(err instanceof Error ? err.message : "Não foi possível salvar a alteração.");
     }
   }
 
   async function handleDeleteActivity(activityId: string) {
     const original = content.activity.find((item) => item.id === activityId);
-    if (!original || !window.confirm("Desconsiderar este registro? Ele continuará visível para preservar o histórico.")) return;
-    const action = "Registro desconsiderado";
-    const note = `Desconsiderar “${original.action}” de ${original.author} em ${formatActivityDate(original.at)}.`;
+    if (!original || !window.confirm(`Apagar “${original.action}” do histórico? O registro será removido definitivamente.`)) return;
     try {
-      const response = await fetch("/api/activities", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contentId: content.id, author: "Equipe Nurea", action, note, version: content.version }),
-      });
-      if (!response.ok) throw new Error("Não foi possível desconsiderar o registro.");
-      const data = await response.json();
-      onActivityAdded({ id: data.id, author: "Equipe Nurea", action, note, at: todayStamp(), version: content.version });
-      setFeedback("Retificação registrada no histórico.");
+      const response = await fetch(`/api/activities?id=${encodeURIComponent(activityId)}`, { method: "DELETE" });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || "Não foi possível apagar o registro.");
+      onActivityChanged(activityId, null);
+      setFeedback("Registro apagado do histórico.");
     } catch (err) {
-      setFeedback(err instanceof Error ? err.message : "Não foi possível desconsiderar o registro.");
+      setFeedback(err instanceof Error ? err.message : "Não foi possível apagar o registro.");
     }
   }
 
@@ -367,11 +360,16 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
       setFileError("Não foi possível salvar a capa.");
     } finally { setCoverSaving(false); }
   }
-  function requestAdjustment(event: FormEvent) {
+  async function requestAdjustment(event: FormEvent) {
     event.preventDefault();
     if (!adjustText.trim()) return;
-    onAction("ajuste", adjustTarget ? `Ajuste solicitado · ${adjustTarget}` : "Ajuste solicitado", adjustText.trim());
-    setFeedback("Pedido enviado. A equipe verá seu comentário nesta versão.");
+    const saved = await onAction("ajuste", adjustTarget ? `Ajuste solicitado · ${adjustTarget}` : "Ajuste solicitado", adjustText.trim());
+    if (!saved) {
+      // Mantém o texto para a pessoa tentar de novo.
+      setFeedback("Não foi possível enviar o pedido de ajuste. Tente novamente.");
+      return;
+    }
+    setFeedback("Pedido enviado. Você pode enviar outros ajustes quando quiser.");
     setAdjustOpen(false);
     setAdjustText("");
     setAdjustTarget("");
@@ -491,6 +489,11 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
   const showsVideo = selectedAttachment
     ? selectedAttachment.type.startsWith("video/")
     : content.format === "reels" || Boolean(content.media?.[0]?.type.startsWith("video/"));
+
+  // Pedidos de ajuste ficam numa seção própria, em destaque; o restante segue no histórico.
+  const isAdjustment = (activity: Content["activity"][number]) => activity.action.startsWith("Ajuste solicitado");
+  const adjustments = content.activity.filter(isAdjustment);
+  const historyItems = content.activity.filter((activity) => !isAdjustment(activity));
 
   const instagramHandle = getInstagramHandle(clientSlug || clientName);
   const totalSlides = content.media?.length ?? content.slides?.length ?? 1;
@@ -828,15 +831,45 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
                 </div>
               </form>
             )}
+            {adjustments.length > 0 && (
+              <section className="adjustment-requests" aria-labelledby="adjustment-requests-title">
+                <div className="adjustment-requests-head">
+                  <h4 id="adjustment-requests-title">Pedidos de ajuste</h4>
+                  <span>{adjustments.length} {adjustments.length === 1 ? "pedido" : "pedidos"}</span>
+                </div>
+                {adjustments.map((activity) => {
+                  const target = activity.action.split("·")[1]?.trim();
+                  const current = activity.version === content.version;
+                  return (
+                    <article key={activity.id} className={`adjustment-card ${current ? "is-current" : "is-previous"}`}>
+                      <div className="adjustment-card-meta">
+                        <span className="adjustment-badge">{current ? "Versão atual" : `Versão anterior · v${activity.version}`}</span>
+                        {target && <span className="adjustment-target">{target}</span>}
+                        {role === "equipe" && (
+                          <button
+                            type="button"
+                            className="icon-button adjustment-delete"
+                            title="Apagar este pedido"
+                            aria-label="Apagar este pedido de ajuste"
+                            onClick={() => handleDeleteActivity(activity.id)}
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        )}
+                      </div>
+                      {activity.note ? <p>{activity.note}</p> : <p className="adjustment-empty">Sem descrição.</p>}
+                      <small>{activity.author} · {formatActivityDate(activity.at)} · v{activity.version}</small>
+                    </article>
+                  );
+                })}
+              </section>
+            )}
             <div className="content-detail-history">
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "8px" }}>
                 <h4>Histórico</h4>
-                {role === "equipe" && (
-                  <span style={{ fontSize: "9px", color: "#81998b", fontWeight: 600 }}>Correções preservam o registro original</span>
-                )}
               </div>
-              {content.activity.length ? (
-                content.activity.map((activity) => {
+              {historyItems.length ? (
+                historyItems.map((activity) => {
                   if (editingActivityId === activity.id) {
                     return (
                       <form
@@ -887,7 +920,7 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
                             Cancelar
                           </button>
                           <button type="submit" className="primary-button" style={{ fontSize: "11px", padding: "4px 10px", minHeight: "28px" }}>
-                            Registrar correção
+                            Salvar
                           </button>
                         </div>
                       </form>
@@ -908,7 +941,7 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
                             type="button"
                             className="icon-button"
                             style={{ width: "22px", height: "22px", color: "#6a7b70" }}
-                            title="Corrigir este registro"
+                            title="Editar este registro"
                             onClick={() => {
                               setEditingActivityId(activity.id);
                               setEditActivityAuthor(activity.author);
@@ -922,7 +955,7 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
                             type="button"
                             className="icon-button"
                             style={{ width: "22px", height: "22px", color: "#c94a29" }}
-                            title="Desconsiderar este registro"
+                            title="Apagar este registro"
                             onClick={() => handleDeleteActivity(activity.id)}
                           >
                             <Trash2 size={11} />

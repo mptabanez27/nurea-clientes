@@ -515,6 +515,24 @@ export async function saveContentRecord(
   return data.id;
 }
 
+// Editar um registro do histórico de um post (somente equipe).
+export async function updateActivityRecord(activityId: string, fields: { author?: string; action?: string; note?: string | null }) {
+  const updates: Record<string, string | null> = {};
+  if (fields.author !== undefined) updates.author = fields.author;
+  if (fields.action !== undefined) updates.action = fields.action;
+  if (fields.note !== undefined) updates.note = fields.note || null;
+  const { error } = await getSupabaseAdmin().from("activities").update(updates)
+    .eq("id", activityId).not("content_id", "is", null);
+  if (error) throw error;
+}
+
+// Apagar definitivamente um registro do histórico de um post (somente equipe).
+export async function deleteActivityRecord(activityId: string) {
+  const { error } = await getSupabaseAdmin().from("activities").delete()
+    .eq("id", activityId).not("content_id", "is", null);
+  if (error) throw error;
+}
+
 // Registrar atividade (aprovação, ajuste, comentário)
 export async function addActivityRecord(
   contentId: string,
@@ -543,39 +561,6 @@ export async function addActivityRecord(
     throw error;
   }
   return data?.id;
-}
-
-// Atualizar atividade existente (edição pelo admin)
-export async function updateActivityRecord(
-  activityId: string,
-  updates: { author?: string; action?: string; note?: string }
-): Promise<boolean> {
-  const admin = getSupabaseAdmin();
-  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(activityId);
-  if (!isUuid) return false;
-  const payload: Record<string, any> = {};
-  if (updates.author !== undefined) payload.author = updates.author;
-  if (updates.action !== undefined) payload.action = updates.action;
-  if (updates.note !== undefined) payload.note = updates.note;
-  const { error } = await admin.from("activities").update(payload).eq("id", activityId);
-  if (error) {
-    console.error("Erro ao atualizar atividade:", error);
-    return false;
-  }
-  return true;
-}
-
-// Excluir atividade (remoção pelo admin)
-export async function deleteActivityRecord(activityId: string): Promise<boolean> {
-  const admin = getSupabaseAdmin();
-  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(activityId);
-  if (!isUuid) return false;
-  const { error } = await admin.from("activities").delete().eq("id", activityId);
-  if (error) {
-    console.error("Erro ao excluir atividade:", error);
-    return false;
-  }
-  return true;
 }
 
 // Deletar post

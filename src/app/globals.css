@@ -1360,3 +1360,92 @@ img{max-width:100%}
 
 
 
+
+/* Pedidos de ajuste em destaque no detalhe do post */
+.adjustment-requests {
+  margin: 4px 0 18px;
+  padding: 14px;
+  border: 1px solid #e6b9a4;
+  border-radius: 10px;
+  background: #fff4ee;
+  display: grid;
+  gap: 10px;
+}
+
+.adjustment-requests-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.adjustment-requests-head h4 {
+  margin: 0;
+  color: #99533c;
+}
+
+.adjustment-requests-head span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #99533c;
+}
+
+.adjustment-card {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #ffffff;
+  border-left: 3px solid #ae7159;
+  display: grid;
+  gap: 6px;
+}
+
+.adjustment-card.is-previous {
+  opacity: 0.72;
+  border-left-color: #d9c3b8;
+}
+
+.adjustment-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #2d2a26;
+  white-space: pre-wrap;
+}
+
+.adjustment-card p.adjustment-empty {
+  color: #8a8178;
+  font-style: italic;
+}
+
+.adjustment-card small {
+  font-size: 10px;
+  color: #8a8178;
+}
+
+.adjustment-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.adjustment-badge,
+.adjustment-target {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fbe3d7;
+  color: #99533c;
+}
+
+.adjustment-target {
+  background: #f1ede4;
+  color: #5d655f;
+}
+
+.adjustment-card .adjustment-delete {
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+  color: #c94a29;
+}

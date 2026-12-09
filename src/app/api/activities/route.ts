@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { addActivityRecord } from "@/lib/db";
+import { addActivityRecord, deleteActivityRecord, updateActivityRecord } from "@/lib/db";
 import { getContentOwner, requireAdmin } from "@/lib/apiAuth";
 
 export const dynamic = "force-dynamic";
@@ -21,14 +21,35 @@ export async function POST(req: NextRequest) {
   }
 }
 
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export async function PATCH(req: NextRequest) {
   const denied = requireAdmin(req);
   if (denied) return denied;
-  return NextResponse.json({ error: "Registros são imutáveis. Adicione uma correção." }, { status: 405 });
+  try {
+    const { id, author, action, note } = await req.json();
+    if (!id || !String(action || "").trim() || !String(author || "").trim()) {
+      return NextResponse.json({ error: "Registro, autor e ação são obrigatórios." }, { status: 400 });
+    }
+    // Registros só locais (ainda sem id do banco) não precisam ser gravados.
+    if (uuid.test(id)) await updateActivityRecord(id, { author: String(author).trim(), action: String(action).trim(), note: note ?? null });
+    return NextResponse.json({ success: true });
+  } catch (err: any) {
+    console.error("Erro ao editar atividade:", err);
+    return NextResponse.json({ error: err?.message || "Erro ao editar o registro." }, { status: 500 });
+  }
 }
 
 export async function DELETE(req: NextRequest) {
   const denied = requireAdmin(req);
   if (denied) return denied;
-  return NextResponse.json({ error: "Registros são imutáveis. Adicione uma correção." }, { status: 405 });
+  try {
+    const id = req.nextUrl.searchParams.get("id");
+    if (!id) return NextResponse.json({ error: "Registro não informado." }, { status: 400 });
+    if (uuid.test(id)) await deleteActivityRecord(id);
+    return NextResponse.json({ success: true });
+  } catch (err: any) {
+    console.error("Erro ao apagar atividade:", err);
+    return NextResponse.json({ error: err?.message || "Erro ao apagar o registro." }, { status: 500 });
+  }
 }

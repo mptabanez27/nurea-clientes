@@ -12,7 +12,7 @@ Aplicação Next.js 16 (App Router), React e TypeScript. O servidor acessa Postg
 ## Dados e operações
 
 - `clients`, `month_cycles`, `contents` e `activities` guardam espaços, períodos, publicações e decisões. O número do post segue a regra atual da interface, mantida por orientação do usuário.
-- O planejamento só pode ser enviado à aprovação com arquivo próprio. Remoção grava `null` no banco. Correções de histórico geram novos eventos.
+- O planejamento só pode ser enviado à aprovação com arquivo próprio. Remoção grava `null` no banco. Registros do histórico de posts podem ser editados e apagados pela equipe (`PATCH`/`DELETE /api/activities`).
 - A prévia “Todo o portal” lê os períodos existentes do mesmo cliente, exclui rascunhos internos e ordena a grade pela data da publicação. A prévia “Mês selecionado” mantém o comportamento atual.
 - Uploads: a rota administrativa `/api/upload/sign` valida formato/tamanho, gera o caminho e devolve uma URL assinada; o navegador envia o arquivo direto ao Supabase Storage (a Vercel limita requisições a ~4,5 MB). Em `media_urls`, cada item marca `isPrimary` para separar mídia principal de anexos. Ainda falta limpeza de arquivos órfãos e operação transacional para decisões compostas.
 
