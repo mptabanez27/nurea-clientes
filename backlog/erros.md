@@ -26,6 +26,11 @@ Ao identificar um problema, acrescente data, ambiente, passos para reproduzir, r
 
 ## Resolvido em 08/12/2026
 
+- **F5 voltava ao primeiro mês com conteúdos (08/12/2026, produção):** com um cliente em dezembro, recarregar a página abria setembro. Causa: o mês inicial era fixo em `2026-09`. Corrigido: o portal lembra no navegador o último mês aberto de cada cliente; sem registro, abre o mês atual (ou o mais recente existente).
+
+- **Vídeo sem capa aparecia preto (08/12/2026):** sem capa escolhida, a grade e o player mostravam tela preta. Corrigido: no envio, o primeiro frame é salvo como capa automática; vídeos antigos geram o primeiro frame no navegador (exige CORS do Storage).
+- **Vídeo cortado no detalhe (08/12/2026):** o quadro do detalhe era 3:4 e o vídeo preenchia cortando as bordas. Corrigido: vídeos usam quadro vertical 9:16 e mostram o quadro inteiro. Layout não conferido em navegador.
+
 Revisão de envio, gravação e prévia (08/12/2026, código; sem teste no ambiente publicado):
 
 - **Envio acima de ~4,5 MB falhava em produção (P0):** o portal roda na Vercel, que recusa corpos de requisição acima de ~4,5 MB, e todo arquivo passava por `/api/upload`. Vídeos, PDFs e imagens grandes não chegavam ao Storage. Corrigido: `/api/upload/sign` (só Equipe) valida tipo/tamanho e devolve URL assinada; o navegador envia direto ao Supabase. Pendente: confirmar o limite de tamanho do bucket `midias` (no plano gratuito do Supabase o limite global é 50 MB) e testar um vídeo grande no portal publicado.

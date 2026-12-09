@@ -58,6 +58,12 @@ type View = "feed" | "stories" | "planejamento";
 type Role = "cliente" | "equipe";
 type FeedMode = "grid" | "list";
 const storageKey = "nurea-clientes-demo-v2";
+// Último mês aberto em cada cliente, para o F5 voltar ao mesmo mês.
+const monthPrefsKey = "nurea-portal-months-v1";
+function currentMonthKey() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
 const shortStatus: Record<ContentStatus, string> = { producao: "Em preparação", aguardando: "Aguardando", ajuste: "Em ajuste", aprovado: "Aprovado", agendado: "Agendado", publicado: "Publicado" };
 
 function uid() {
@@ -107,6 +113,7 @@ export default function Portal({
   const [workspaces, setWorkspaces] = useState<Record<string, Workspace>>(process.env.NODE_ENV === "production" ? {} : initialWorkspaces);
   const [clientId, setClientId] = useState(initialClientId ?? availableClients?.[0]?.id ?? defaultClientId);
   const [cloudLoadedWorkspace, setCloudLoadedWorkspace] = useState<string | null>(null);
+  const [monthPrefs, setMonthPrefs] = useState<Record<string, string> | null>(null);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [clientMenuOpen, setClientMenuOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -171,13 +178,14 @@ export default function Portal({
   // Versão mais recente dos posts, para que várias alterações seguidas (ex.: envio de
   // vários anexos) partam do estado atual e não de uma cópia antiga da tela.
   const latestContentsRef = useRef<{ key: string; contents: Content[] }>({ key: "", contents: [] });
-  const contentsKey = `${clientId}:${workspace.monthKey ?? "2026-09"}`;
+  // Mês em foco: o carregado da nuvem; antes disso, o último aberto neste navegador ou o mês atual.
+  const activeMonthKey = workspaces[clientId]?.monthKey ?? monthPrefs?.[clientId] ?? workspace.monthKey ?? currentMonthKey();
+  const contentsKey = `${clientId}:${activeMonthKey}`;
   if (latestContentsRef.current.key !== contentsKey || latestContentsRef.current.contents !== workspace.contents) {
     latestContentsRef.current = { key: contentsKey, contents: workspace.contents };
   }
   const contentSaveQueue = useRef<Map<string, Promise<unknown>>>(new Map());
   const logoUrl = logoPreview && logoPreview.id === workspace.logoFileId ? logoPreview.url : null;
-  const activeMonthKey = workspace.monthKey ?? "2026-09";
   const monthKeys = Array.from(
     new Set([
       ...Object.keys(workspace.months ?? {}),
@@ -357,6 +365,25 @@ export default function Portal({
   }
 
   useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(monthPrefsKey) || "{}");
+      setMonthPrefs(saved && typeof saved === "object" ? saved : {});
+    } catch {
+      setMonthPrefs({});
+    }
+  }, []);
+
+  const loadedMonthKey = workspaces[clientId]?.monthKey;
+  useEffect(() => {
+    if (!monthPrefs || !loadedMonthKey || monthPrefs[clientId] === loadedMonthKey) return;
+    const next = { ...monthPrefs, [clientId]: loadedMonthKey };
+    setMonthPrefs(next);
+    try { localStorage.setItem(monthPrefsKey, JSON.stringify(next)); } catch { /* sem persistência, segue normal */ }
+  }, [clientId, loadedMonthKey, monthPrefs]);
+
+  useEffect(() => {
+    // Espera ler o último mês salvo, para não carregar outro mês antes.
+    if (!monthPrefs) return;
     let active = true;
     async function syncCloud() {
       try {
@@ -400,7 +427,7 @@ export default function Portal({
     }
     syncCloud();
     return () => { active = false; };
-  }, [clientId, activeMonthKey, availableClients, fixedClient]);
+  }, [clientId, activeMonthKey, availableClients, fixedClient, monthPrefs === null]);
 
   useEffect(() => {
     if (fixedRole) {
@@ -641,7 +668,9 @@ export default function Portal({
         if (!fileUrl) {
           await saveLocalFile(id, file);
         }
-        savedMedia.push({ id, name: file.name, type: file.type, size: file.size, addedAt: todayStamp(), url: fileUrl });
+        // Vídeo sem capa: usa o primeiro frame como capa automática (pode ser trocada depois).
+        const autoCoverUrl = fileUrl ? await (await import("@/lib/cloudStorage")).uploadAutoCover(file, clientId) : undefined;
+        savedMedia.push({ id, name: file.name, type: file.type, size: file.size, addedAt: todayStamp(), url: fileUrl, ...(autoCoverUrl ? { coverUrl: autoCoverUrl } : {}) });
       }
     } catch (error) {
       setNewMediaError(`Não foi possível salvar a mídia.${error instanceof Error && error.message ? ` Motivo: ${error.message}` : ""}`);

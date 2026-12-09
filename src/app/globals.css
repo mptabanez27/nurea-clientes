@@ -189,6 +189,20 @@ img{max-width:100%}
   max-height: 520px;
 }
 
+/* Reels/vídeo no detalhe: quadro vertical 9:16, como no Instagram, mostrando o vídeo inteiro */
+.insta-media-frame.is-reels {
+  aspect-ratio: 9 / 16;
+  width: auto;
+  height: min(78vh, 720px);
+  max-width: 100%;
+  margin-inline: auto;
+  align-self: center;
+}
+
+.insta-media-frame .media-preview video.interactive-video-element {
+  object-fit: contain;
+}
+
 .insta-media-frame .media-preview,
 .insta-media-frame .artwork {
   width: 100%;
@@ -651,6 +665,40 @@ img{max-width:100%}
 
 .cover-modal-actions button {
   flex: 1;
+}
+
+/* Seleção de frame do vídeo como capa */
+.frame-picker-stage {
+  position: relative;
+  width: 100%;
+  max-width: 300px;
+  aspect-ratio: 3 / 4;
+  margin: 0 auto;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #000;
+  border: 2px solid #e7ded2;
+}
+
+.frame-picker-stage video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.frame-picker-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #f7f4ee;
+  font-size: 13px;
+}
+
+.frame-picker-steps {
+  justify-content: space-between;
+  gap: 4px;
 }
 
 /* Video cover action buttons & attachment badges */

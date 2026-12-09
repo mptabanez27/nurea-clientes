@@ -5,7 +5,7 @@ import { Play } from "lucide-react";
 import Artwork from "./Artwork";
 import { Attachment, Content } from "@/lib/demo";
 import { getLocalFile } from "@/lib/localFiles";
-import { getVideoPoster } from "@/lib/videoPoster";
+import { getRemoteVideoPoster, getVideoPoster } from "@/lib/videoPoster";
 
 type Props = {
   content: Content;
@@ -191,6 +191,16 @@ export default function MediaPreview({ content, brand, mode = "grid", slideIndex
               created.push(posterUrl);
               setPosters((previous) => ({ ...previous, [item.id]: posterUrl }));
             }
+          } else if (item.type.startsWith("video/")) {
+            // Vídeo salvo sem capa: mostra o primeiro frame em vez da tela preta.
+            getRemoteVideoPoster(item.id, item.url)
+              .then((poster) => {
+                if (!poster || !active) return;
+                const posterUrl = URL.createObjectURL(poster);
+                created.push(posterUrl);
+                setPosters((previous) => ({ ...previous, [item.id]: posterUrl }));
+              })
+              .catch(() => {});
           }
           return [item.id, item.url] as const;
         }

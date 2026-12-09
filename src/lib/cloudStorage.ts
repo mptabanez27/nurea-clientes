@@ -31,3 +31,17 @@ export async function uploadFileToStorage(
   }
   return url;
 }
+
+// Gera a capa automática (primeiro frame) de um vídeo e a envia ao Storage.
+// Falhas não impedem salvar o vídeo: ele só fica sem capa automática.
+export async function uploadAutoCover(file: File, prefix: string): Promise<string | undefined> {
+  if (!file.type.startsWith("video/")) return undefined;
+  try {
+    const { createAutoCover } = await import("./videoPoster");
+    const cover = await createAutoCover(file);
+    if (!cover) return undefined;
+    return await uploadFileToStorage(cover, `covers/${prefix}-${Date.now()}-${cover.name}`);
+  } catch {
+    return undefined;
+  }
+}

@@ -46,7 +46,7 @@ O isolamento agora é aplicado no código das APIs. A produção ainda depende d
 - [x] Seleção e persistência de novos meses (Setembro/Outubro e novos períodos) com sincronização em nuvem, histórico preservado e sem perda de contexto ao alternar períodos.
 - [x] Aprovação direta no rodapé sem modal intermediário e comentários com autor; correções do histórico agora criam novos eventos.
 - [x] Proteção contra perda acidental em 'Restaurar demonstração' (modal exigindo digitação de 'RESTAURAR') e botão de 'Sincronizar nuvem' no painel.
-- [ ] Permitir escolher manualmente um frame do vídeo como capa; o upload de imagem de capa já existe para mídia principal e anexos de vídeo, mas a miniatura automática pode falhar com alguns codecs.
+- [x] Permitir escolher manualmente um frame do vídeo como capa (08/12/2026; testar no portal publicado com vídeo do Storage); o upload de imagem de capa já existe para mídia principal e anexos de vídeo, mas a miniatura automática pode falhar com alguns codecs.
 - [ ] Painel da equipe com todos os clientes e pendências.
 - [ ] Gerador assistido do calendário sazonal com fontes e revisão.
 - [ ] Integração de edição seletiva por agente, com prévia e confirmação.

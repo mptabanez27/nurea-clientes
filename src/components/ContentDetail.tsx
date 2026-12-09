@@ -82,6 +82,12 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
   const closeRef = useRef<HTMLButtonElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [coverEditorOpen, setCoverEditorOpen] = useState(false);
+  const [framePickerOpen, setFramePickerOpen] = useState(false);
+  const [frameTime, setFrameTime] = useState(0);
+  const [frameDuration, setFrameDuration] = useState(0);
+  const [frameReady, setFrameReady] = useState(false);
+  const [frameError, setFrameError] = useState("");
+  const frameVideoRef = useRef<HTMLVideoElement>(null);
   const [coverDraft, setCoverDraft] = useState({ scale: 100, x: 0, y: 0 });
   const coverDragRef = useRef<{ x: number; y: number; offsetX: number; offsetY: number } | null>(null);
 
@@ -218,7 +224,9 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
         if (!fileUrl) {
           await saveLocalFile(id, file);
         }
-        savedItems.push({ id, name: file.name, type: file.type, size: file.size, addedAt: todayStamp(), url: fileUrl });
+        // Vídeo sem capa: usa o primeiro frame como capa automática (pode ser trocada depois).
+        const autoCoverUrl = fileUrl ? await (await import("@/lib/cloudStorage")).uploadAutoCover(file, content.id) : undefined;
+        savedItems.push({ id, name: file.name, type: file.type, size: file.size, addedAt: todayStamp(), url: fileUrl, ...(autoCoverUrl ? { coverUrl: autoCoverUrl } : {}) });
       }
     } catch (error) {
       setEditMediaError(`Não foi possível salvar a mídia.${error instanceof Error && error.message ? ` Motivo: ${error.message}` : ""}`);
@@ -261,6 +269,7 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
           continue;
         }
       }
+      const autoCoverUrl = fileUrl ? await (await import("@/lib/cloudStorage")).uploadAutoCover(file, content.id) : undefined;
       const id = uid();
       try {
         if (!fileUrl) {
@@ -268,7 +277,7 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
         }
         onUpdate((current) => ({
           ...revision(current, `Anexo adicionado: ${file.name}`),
-          attachments: [...(current.attachments ?? []), { id, name: file.name, type: file.type, size: file.size, addedAt: todayStamp(), url: fileUrl }],
+          attachments: [...(current.attachments ?? []), { id, name: file.name, type: file.type, size: file.size, addedAt: todayStamp(), url: fileUrl, ...(autoCoverUrl ? { coverUrl: autoCoverUrl } : {}) }],
         }));
       } catch { setFileError("Não foi possível salvar o arquivo."); }
     }
@@ -287,6 +296,9 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
   async function uploadVideoCover(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
+    if (file) await saveCoverFile(file);
+  }
+  async function saveCoverFile(file: File) {
     const video = (selectedAttachmentId ? content.attachments?.find(item => item.id === selectedAttachmentId && item.type.startsWith("video/")) : null)
       || content.attachments?.find(item => item.type.startsWith("video/"))
       || content.media?.find(item => item.type.startsWith("video/"));
@@ -418,6 +430,67 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
     setCoverEditorOpen(true);
   }
 
+  const coverVideoUrl = coverVideo ? (attachmentUrls[coverVideo.id] || coverVideo.url) : undefined;
+  // Pede o vídeo com CORS (e sem reaproveitar a cópia em cache sem CORS) para poder copiar o frame.
+  const frameVideoSrc = coverVideoUrl && /^https?:\/\//.test(coverVideoUrl)
+    ? `${coverVideoUrl}${coverVideoUrl.includes("?") ? "&" : "?"}frame=1`
+    : coverVideoUrl;
+
+  function openFramePicker() {
+    if (!coverVideoUrl) return;
+    setFrameTime(0);
+    setFrameDuration(0);
+    setFrameReady(false);
+    setFrameError("");
+    setFramePickerOpen(true);
+  }
+
+  function seekFrame(time: number) {
+    const video = frameVideoRef.current;
+    if (!video) return;
+    const max = Number.isFinite(video.duration) ? video.duration : frameDuration;
+    const next = Math.max(0, Math.min(max || 0, time));
+    video.currentTime = next;
+    setFrameTime(next);
+  }
+
+  async function captureCurrentFrame() {
+    const video = frameVideoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight) {
+      setFrameError("O vídeo ainda não carregou. Aguarde um instante e tente novamente.");
+      return;
+    }
+    const ratio = Math.min(1, 1920 / Math.max(video.videoWidth, video.videoHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(video.videoWidth * ratio);
+    canvas.height = Math.round(video.videoHeight * ratio);
+    const context = canvas.getContext("2d");
+    if (!context) { setFrameError("Seu navegador não permitiu capturar o frame."); return; }
+    try {
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+      if (!blob) throw new Error("vazio");
+      const seconds = video.currentTime.toFixed(1).replace(".", ",");
+      const file = new File([blob], `frame-${seconds}s.jpg`, { type: "image/jpeg" });
+      setFramePickerOpen(false);
+      await saveCoverFile(file);
+    } catch {
+      setFrameError("Não foi possível capturar este frame. Tente outro ponto do vídeo ou envie uma imagem de capa.");
+    }
+  }
+
+  function formatSeconds(value: number) {
+    const total = Math.max(0, value);
+    const minutes = Math.floor(total / 60);
+    const seconds = (total % 60).toFixed(1).padStart(4, "0");
+    return `${minutes}:${seconds.replace(".", ",")}`;
+  }
+
+  // Vídeo aparece no formato vertical do Reels (9:16), sem cortar.
+  const showsVideo = selectedAttachment
+    ? selectedAttachment.type.startsWith("video/")
+    : content.format === "reels" || Boolean(content.media?.[0]?.type.startsWith("video/"));
+
   const instagramHandle = getInstagramHandle(clientSlug || clientName);
   const totalSlides = content.media?.length ?? content.slides?.length ?? 1;
 
@@ -457,7 +530,7 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
             </div>
 
             {/* Media Frame */}
-            <div className={`insta-media-frame ${content.format === "story" ? "is-story" : ""}`}>
+            <div className={`insta-media-frame ${content.format === "story" ? "is-story" : showsVideo ? "is-reels" : ""}`}>
               <MediaPreview
                 content={content}
                 brand={clientName}
@@ -668,6 +741,16 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
                       >
                         {coverSaving ? "Salvando capa..." : (coverDisplayUrl ? "Trocar capa do vídeo" : "Selecionar capa do vídeo")}
                       </button>
+                      {coverVideoUrl && (
+                        <button
+                          type="button"
+                          className="outline-button"
+                          disabled={coverSaving}
+                          onClick={openFramePicker}
+                        >
+                          Escolher frame do vídeo
+                        </button>
+                      )}
                       {coverDisplayUrl && (
                         <button
                           type="button"
@@ -681,7 +764,7 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
                     <p>
                       {coverDisplayUrl
                         ? "Capa personalizada vinculada aos anexos. Clique em 'Ajustar enquadramento' para reposicionar e aplicar zoom na prévia do feed."
-                        : "Envie uma foto de capa para o vídeo. Ela será salva como anexo e exibida no feed e antes do play."}
+                        : "Envie uma foto de capa ou escolha um frame do próprio vídeo. A capa será salva como anexo e exibida no feed e antes do play."}
                     </p>
                   </div>
                 )}
@@ -902,6 +985,74 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
           {role === "equipe" && <button className="primary-button" onClick={startEdit}>Editar post</button>}
         </div>
       </div>
+      {framePickerOpen && frameVideoSrc && (
+        <div className="cover-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setFramePickerOpen(false); }}>
+          <section className="cover-modal frame-picker" role="dialog" aria-modal="true" aria-labelledby="frame-picker-title">
+            <button
+              type="button"
+              className="icon-button cover-modal-close"
+              onClick={() => setFramePickerOpen(false)}
+              aria-label="Fechar seleção de frame"
+            >
+              <X size={20} />
+            </button>
+            <span className="section-kicker">CAPA A PARTIR DO VÍDEO</span>
+            <h2 id="frame-picker-title">Escolher frame do vídeo</h2>
+            <p className="cover-modal-hint">
+              Arraste a barra até o momento desejado. O frame mostrado vira a capa; depois você ajusta o enquadramento 3:4.
+            </p>
+            <div className="frame-picker-stage">
+              <video
+                ref={frameVideoRef}
+                src={frameVideoSrc}
+                crossOrigin="anonymous"
+                muted
+                playsInline
+                preload="auto"
+                onLoadedMetadata={(event) => {
+                  const duration = event.currentTarget.duration;
+                  setFrameDuration(Number.isFinite(duration) ? duration : 0);
+                  event.currentTarget.currentTime = Math.min(0.1, Number.isFinite(duration) ? duration : 0.1);
+                }}
+                onLoadedData={() => setFrameReady(true)}
+                onSeeked={(event) => setFrameTime(event.currentTarget.currentTime)}
+                onError={() => setFrameError("Não foi possível abrir este vídeo para escolher o frame.")}
+              />
+              {!frameReady && !frameError && <div className="frame-picker-loading">Carregando vídeo…</div>}
+            </div>
+            <div className="cover-modal-controls">
+              <label htmlFor="frame-time">
+                Momento <strong>{formatSeconds(frameTime)}</strong> de {formatSeconds(frameDuration)}
+              </label>
+              <input
+                id="frame-time"
+                type="range"
+                min="0"
+                max={frameDuration || 0}
+                step="0.04"
+                value={frameTime}
+                disabled={!frameReady}
+                onChange={(event) => seekFrame(Number(event.target.value))}
+              />
+              <div className="cover-modal-helpers frame-picker-steps">
+                <button type="button" className="text-button" disabled={!frameReady} onClick={() => seekFrame(frameTime - 1)}>− 1 s</button>
+                <button type="button" className="text-button" disabled={!frameReady} onClick={() => seekFrame(frameTime - 1 / 30)}>‹ frame</button>
+                <button type="button" className="text-button" disabled={!frameReady} onClick={() => seekFrame(frameTime + 1 / 30)}>frame ›</button>
+                <button type="button" className="text-button" disabled={!frameReady} onClick={() => seekFrame(frameTime + 1)}>+ 1 s</button>
+              </div>
+              {frameError && <p className="file-error" role="alert">{frameError}</p>}
+              <div className="cover-modal-actions">
+                <button type="button" className="outline-button" onClick={() => setFramePickerOpen(false)}>
+                  Cancelar
+                </button>
+                <button type="button" className="primary-button" disabled={!frameReady || coverSaving} onClick={() => void captureCurrentFrame()}>
+                  Usar este frame como capa
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
       {coverEditorOpen && (
         <div className="cover-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setCoverEditorOpen(false); }}>
           <section className="cover-modal" role="dialog" aria-modal="true" aria-labelledby="cover-modal-title">
