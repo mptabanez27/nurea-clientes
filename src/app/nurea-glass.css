@@ -46,7 +46,8 @@ body {
   backdrop-filter: blur(14px) saturate(130%);
 }
 .content-detail { position: relative; z-index: 1; animation: none !important; will-change: transform; }
-.content-detail-body { padding-bottom: calc(var(--detail-bar-h, 96px) + 8px); }
+/* O corpo forma a própria camada: vídeo e mídia nunca passam por cima da barra de ações */
+.content-detail-body { position: relative; z-index: 0; isolation: isolate; padding-bottom: calc(var(--detail-bar-h, 96px) + 8px); }
 @media (min-width: 761px) {
   .content-detail-body { touch-action: pan-y; }
 }
@@ -57,7 +58,7 @@ body {
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 3;
+  z-index: 5;
   border-top: 1px solid var(--glass-edge);
   background: var(--glass-light) !important;
   backdrop-filter: var(--glass-blur) !important;
@@ -68,7 +69,7 @@ body {
 .approve-burst {
   position: absolute;
   inset: 0;
-  z-index: 4;
+  z-index: 6;
   display: grid;
   place-items: center;
   pointer-events: none;
@@ -223,7 +224,7 @@ body {
   .sidebar-unpinned.sidebar-peek .sidebar { background: #0b1e18; backdrop-filter: none; }
 }
 @media (prefers-contrast: more) {
-  .review-action-bar, .mobile-tabbar { background: #fff !important; border-color: #0b1e18 !important; }
+  .review-action-bar, .mobile-tabbar { background: #fff !important; border-color: rgba(11, 30, 24, .4) !important; }
 }
 
 /* Safari/iOS anteriores ao 18 só entendem a versão com prefixo */
@@ -231,3 +232,17 @@ body {
   .detail-scrim { -webkit-backdrop-filter: blur(14px) saturate(130%); }
   .review-action-bar, .mobile-tabbar, .topbar, .sidebar-unpinned.sidebar-peek .sidebar { -webkit-backdrop-filter: blur(22px) saturate(170%) !important; }
 }
+
+/* Sem o botão Aprovar (post já aprovado, agendado...), os botões dividem a barra inteira */
+@media (max-width: 760px) {
+  .review-buttons:not(:has(.approve-button)) > button { flex: 1 1 0; min-width: 0; }
+  .review-buttons:not(:has(.approve-button)) .comment-button { width: auto; }
+  .review-buttons:not(:has(.approve-button)) .comment-button .btn-label { display: inline; }
+}
+
+/* Simulação do Instagram no celular: o aparelho real já tem hora e bateria; sem moldura falsa nem X sobreposto (a seta voltar fecha) */
+@media (max-width: 480px) {
+  .insta-phone-notch, .insta-phone-status-bar, .insta-sim-close-btn { display: none; }
+  .insta-phone-shell { padding-top: env(safe-area-inset-top); }
+}
+
