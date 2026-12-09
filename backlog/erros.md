@@ -28,6 +28,7 @@ Ao identificar um problema, acrescente data, ambiente, passos para reproduzir, r
 
 - **F5 voltava ao primeiro mês com conteúdos (08/12/2026, produção):** com um cliente em dezembro, recarregar a página abria setembro. Causa: o mês inicial era fixo em `2026-09`. Corrigido: o portal lembra no navegador o último mês aberto de cada cliente; sem registro, abre o mês atual (ou o mais recente existente).
 
+- **Capa branca com ícone de imagem quebrada em Reels (08/12/2026, produção):** alguns posts mostravam o card vazio. Causa provável (pelo código; banco não consultado): ao ajustar o enquadramento, `coverScale` é propagado ao item de vídeo, e a leitura tomava o primeiro item com zoom ≠ 100 como “anexo de capa”, usando a URL do próprio vídeo (.mp4) como imagem. Também era possível gravar `blob:` temporário como capa. Corrigido: a leitura só aceita imagem como capa e descarta URLs de vídeo/`blob:`; “Usar como capa” só grava URL permanente; se a capa falhar ao carregar, o card mostra o primeiro frame do vídeo.
 - **Vídeo sem capa aparecia preto (08/12/2026):** sem capa escolhida, a grade e o player mostravam tela preta. Corrigido: no envio, o primeiro frame é salvo como capa automática; vídeos antigos geram o primeiro frame no navegador (exige CORS do Storage).
 - **Vídeo cortado no detalhe (08/12/2026):** o quadro do detalhe era 3:4 e o vídeo preenchia cortando as bordas. Corrigido: vídeos usam quadro vertical 9:16 e mostram o quadro inteiro. Layout não conferido em navegador.
 

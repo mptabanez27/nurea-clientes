@@ -347,13 +347,25 @@ export async function loadWorkspaceData(
     .order("post_number", { ascending: true, nullsFirst: false });
 
   const contents: Content[] = (contentsData || []).map((row) => {
-    const rawMedia = (row.media_urls || []) as any[];
+    const storedMedia = (row.media_urls || []) as any[];
+    // Uma capa só é válida se for imagem: nunca o próprio vídeo nem um blob: de outra sessão.
+    const videoUrls = new Set(storedMedia.filter((m: any) => m.type?.startsWith("video/") && m.url).map((m: any) => m.url));
+    const validCover = (url: unknown): url is string =>
+      typeof url === "string" && url.length > 0 && !url.startsWith("blob:") && !videoUrls.has(url);
+    const rawMedia = storedMedia.map((m: any) => {
+      if (m.coverUrl === undefined || validCover(m.coverUrl)) return m;
+      const { coverUrl: _invalid, ...rest } = m;
+      return rest;
+    });
+    const isImage = (m: any) => Boolean(m?.type?.startsWith("image/"));
     const videoItem = rawMedia.find((m: any) => m.type?.startsWith("video/")) || rawMedia[0];
-    const coverAttachment = rawMedia.find((m: any) => m.name?.startsWith("Capa · ") || (m.coverScale !== undefined && m.coverScale !== 100));
+    const coverAttachment =
+      (videoItem?.coverFileId ? rawMedia.find((m: any) => m.id === videoItem.coverFileId && isImage(m)) : undefined) ||
+      rawMedia.find((m: any) => isImage(m) && m.name?.startsWith("Capa · "));
     const coverScale = coverAttachment?.coverScale ?? videoItem?.coverScale ?? (rawMedia.find((m: any) => m.coverScale !== undefined)?.coverScale);
     const coverOffsetX = coverAttachment?.coverOffsetX ?? videoItem?.coverOffsetX ?? (rawMedia.find((m: any) => m.coverOffsetX !== undefined)?.coverOffsetX);
     const coverOffsetY = coverAttachment?.coverOffsetY ?? videoItem?.coverOffsetY ?? (rawMedia.find((m: any) => m.coverOffsetY !== undefined)?.coverOffsetY);
-    const coverUrl = coverAttachment?.url ?? videoItem?.coverUrl ?? (rawMedia.find((m: any) => m.coverUrl)?.coverUrl);
+    const coverUrl = [coverAttachment?.url, videoItem?.coverUrl, ...rawMedia.map((m: any) => m.coverUrl)].find(validCover);
     const coverFileId = coverAttachment?.id ?? videoItem?.coverFileId ?? (rawMedia.find((m: any) => m.coverFileId)?.coverFileId);
 
     const flagged = rawMedia.some((m: any) => typeof m.isPrimary === "boolean");

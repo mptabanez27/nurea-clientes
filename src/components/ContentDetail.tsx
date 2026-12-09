@@ -394,7 +394,8 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
 
   function setAttachmentAsCover(attachment: Attachment) {
     if (!coverVideo) return;
-    const url = attachmentUrls[attachment.id] || attachment.url;
+    // Só grava endereço permanente; arquivos locais ficam referenciados por coverFileId.
+    const url = attachment.url && !attachment.url.startsWith("blob:") ? attachment.url : undefined;
     onUpdate((current) => {
       const nextAttachments = (current.attachments ?? []).map((item) =>
         item.id === coverVideo.id ? { ...item, coverFileId: attachment.id, coverUrl: url ?? item.coverUrl } : item

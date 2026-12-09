@@ -23,9 +23,11 @@ export function InteractiveVideoPlayer({
   isDemo = false,
   title,
   coverStyle,
+  onPosterError,
 }: {
   src: string;
   poster?: string;
+  onPosterError?: (src?: string) => void;
   isDemo?: boolean;
   title?: string;
   coverStyle?: React.CSSProperties;
@@ -108,6 +110,7 @@ export function InteractiveVideoPlayer({
             alt={title ? `Capa de: ${title}` : "Capa do vídeo"}
             className="video-custom-cover-img"
             style={coverStyle}
+            onError={() => onPosterError?.(poster)}
           />
         </div>
       )}
@@ -137,6 +140,9 @@ export default function MediaPreview({ content, brand, mode = "grid", slideIndex
   const [posters, setPosters] = useState<Record<string, string>>({});
   const [coverBlobUrl, setCoverBlobUrl] = useState<string | null>(null);
   const [filesResolved, setFilesResolved] = useState(false);
+  // Capas que falharam ao carregar: são ignoradas e o vídeo mostra o primeiro frame.
+  const [brokenCovers, setBrokenCovers] = useState<string[]>([]);
+  const markBroken = (src?: string) => { if (src) setBrokenCovers((list) => (list.includes(src) ? list : [...list, src])); };
 
   const coverAttachment =
     (content.coverFileId ? content.attachments?.find((a) => a.id === content.coverFileId) : null) ||
@@ -249,11 +255,13 @@ export default function MediaPreview({ content, brand, mode = "grid", slideIndex
   const item = items[Math.min(slideIndex, Math.max(0, items.length - 1))];
   const url = item ? urls[item.id] || item.url : undefined;
   const isVideo = item ? item.type.startsWith("video/") : content.format === "reels";
+  const videoUrls = new Set(items.filter((entry) => entry.type.startsWith("video/")).map((entry) => entry.url).filter(Boolean));
+  const usableCover = (src?: string | null) => (src && !brokenCovers.includes(src) && !videoUrls.has(src) ? src : undefined);
   const effectiveCover =
-    directCoverUrl ||
-    coverBlobUrl ||
-    (item ? posters[item.id] || item.coverUrl : undefined) ||
-    content.coverUrl;
+    usableCover(directCoverUrl) ||
+    usableCover(coverBlobUrl) ||
+    (item ? usableCover(posters[item.id]) || usableCover(item.coverUrl) : undefined) ||
+    usableCover(content.coverUrl);
 
   const scale = content.coverScale ?? item?.coverScale ?? 100;
   const offsetX = content.coverOffsetX ?? item?.coverOffsetX ?? 0;
@@ -274,6 +282,7 @@ export default function MediaPreview({ content, brand, mode = "grid", slideIndex
           <InteractiveVideoPlayer
             src={url}
             poster={effectiveCover}
+            onPosterError={markBroken}
             title={item?.name || content.title}
             coverStyle={transformStyle}
           />
@@ -319,6 +328,7 @@ export default function MediaPreview({ content, brand, mode = "grid", slideIndex
                 src={effectiveCover}
                 alt=""
                 style={transformStyle}
+                onError={() => markBroken(effectiveCover)}
               />
             ) : (
               <video key={url} src={url.startsWith("blob:") ? url : `${url}#t=0.1`} muted playsInline preload="metadata" aria-hidden="true" style={transformStyle} />
@@ -348,6 +358,7 @@ export default function MediaPreview({ content, brand, mode = "grid", slideIndex
           src={effectiveCover}
           alt=""
           style={transformStyle}
+          onError={() => markBroken(effectiveCover)}
         />
         {mode !== "detail" && (
           <span className="media-video-mark" aria-hidden="true">
