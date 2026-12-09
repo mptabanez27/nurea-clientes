@@ -1,0 +1,87 @@
+/* Ajustes de UX (09/12/2026). Carregado por último para prevalecer sobre os temas anteriores. */
+
+@media (max-width: 760px) {
+  /* Cabeçalho: botão de link só com ícone, para o caminho não ficar espremido */
+  .topbar-path { flex: 1; min-width: 0; }
+  .topbar-path strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .share-link-button { padding: 8px; min-width: 40px; min-height: 40px; justify-content: center; }
+  .share-link-button span { display: none; }
+
+  /* Cards: cabeçalho sempre em duas linhas, mesma altura em todos */
+  .feed-card-meta {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 6px;
+    row-gap: 3px;
+    min-height: 52px;
+    flex-wrap: nowrap;
+  }
+  .feed-card-meta .feed-post-number { grid-column: 1; grid-row: 1; }
+  .feed-card-meta .feed-card-format { grid-column: 2; grid-row: 1; justify-self: end; margin-left: 0; font-size: 9px; }
+  .feed-card-meta .feed-post-date { grid-column: 1 / -1; grid-row: 2; font-size: 10px; }
+
+  /* Selo de status no topo do card, longe do rodapé da arte e do ícone de vídeo */
+  .feed-tile .tile-status { top: 6px; bottom: auto; left: 6px; right: auto; font-size: 10px; }
+}
+
+/* Modo "Revisar posts" (visão do cliente) */
+.review-start-card,
+.review-done-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 16px;
+  padding: 16px 18px;
+  border-radius: 14px;
+}
+.review-start-card { background: #173c2e; color: #fff; box-shadow: 0 10px 26px rgba(11, 30, 24, .16); }
+.review-start-card strong,
+.review-done-card strong { display: block; font-size: 16px; line-height: 1.3; letter-spacing: -.02em; }
+.review-start-card span,
+.review-done-card span { display: block; margin-top: 3px; font-size: 13px; line-height: 1.4; opacity: .82; }
+.review-start-card .primary-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 10px;
+  background: #c7a56b;
+  color: #0b1e18;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.review-start-card .primary-button:hover { background: #d6b77f; }
+.review-done-card { justify-content: flex-start; border: 1px solid #b7dfb9; background: #edf7ed; color: #1e5c2b; }
+.review-done-card > div { flex: 1; }
+.review-done-card .icon-button { flex: none; }
+
+/* Detalhe: setas no topo (só no celular) e contador da revisão */
+.detail-top-actions { display: flex; align-items: center; gap: 4px; }
+.detail-top-nav { display: none; }
+.detail-top-nav:disabled { opacity: .3; cursor: default; }
+.content-detail-top .section-kicker i { font-style: normal; opacity: .65; }
+
+@media (max-width: 760px) {
+  .review-start-card { flex-direction: column; align-items: stretch; margin-top: 12px; padding: 16px; }
+  .review-start-card .primary-button { justify-content: center; min-height: 48px; }
+
+  .detail-top-nav { display: inline-grid; place-items: center; }
+  .content-detail-nav { display: none; }
+
+  /* Barra de ações em uma linha: Aprovar grande, demais compactos */
+  .review-action-bar { padding-top: 10px; }
+  .review-feedback:not(.has-message) { display: none; }
+  .review-feedback.has-message { margin-bottom: 8px; font-size: 13px; }
+  .review-buttons { flex-wrap: nowrap; }
+  .review-buttons .approve-button { flex: 1 1 auto; flex-basis: auto; min-width: 0; font-size: 15px; }
+  .review-buttons .outline-button { flex: none; padding: 10px 12px; font-size: 13px; }
+  .review-buttons .comment-button { width: 46px; padding: 10px; }
+  .review-buttons .comment-button .btn-label { display: none; }
+  .review-buttons .primary-button:not(.approve-button) { flex: none; padding: 10px 12px; }
+}

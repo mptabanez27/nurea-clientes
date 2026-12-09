@@ -1,11 +1,27 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, MutableRefObject, PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
+import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { ArrowLeft, ArrowRight, Bookmark, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, Download, FileText, Heart, MessageCircle, MoreHorizontal, Paperclip, Pencil, Play, Plus, Send, Trash2, X } from "lucide-react";
 import MediaPreview from "./MediaPreview";
 import { Attachment, Content, ContentFormat, ContentStatus, formatActivityDate, formatLabel, statusLabel, todayStamp } from "@/lib/demo";
 import { deleteLocalFile, getLocalFile, saveLocalFile } from "@/lib/localFiles";
 import { downloadHref, mediaAccept, mediaIsCompatible, validateMediaFiles } from "@/lib/media";
+
+/** Controle que o Portal usa para animar a saída antes de trocar ou fechar o post. */
+export type DetailHandle = { leave: (direction: -1 | 1) => Promise<void>; close: () => Promise<void> };
+
+// Molas no estilo Apple: sem quique por padrão; um pouco de quique só quando o gesto traz impulso.
+const springCalm = { type: "spring" as const, bounce: 0, visualDuration: 0.34 };
+const springThrow = { type: "spring" as const, bounce: 0.18, visualDuration: 0.34 };
+// Projeção de impulso (Designing Fluid Interfaces, WWDC 2018).
+function project(velocity: number, deceleration = 0.998) {
+  return (velocity / 1000) * deceleration / (1 - deceleration);
+}
+// Resistência progressiva ao passar do limite, em vez de travar seco.
+function rubberband(overshoot: number, dimension: number, constant = 0.55) {
+  return (overshoot * dimension * constant) / (dimension + constant * Math.abs(overshoot));
+}
 
 type Props = {
   content: Content;
@@ -18,6 +34,13 @@ type Props = {
   onClose: () => void;
   onDelete: () => void;
   onNavigate: (direction: -1 | 1) => void;
+  /** Presente quando o post foi aberto pelo modo "Revisar posts". */
+  review?: { index: number; total: number };
+  /** -1/1: chegou deslizando de um post vizinho; 0: abriu a partir da grade. */
+  enterDirection?: -1 | 0 | 1;
+  /** Centro do card tocado, para o detalhe nascer dele no desktop. */
+  origin?: { x: number; y: number } | null;
+  handleRef?: MutableRefObject<DetailHandle | null>;
   onUpdate: (transform: (content: Content) => Content) => void;
   onActivityAdded: (activity: Content["activity"][number]) => void;
   onActivityChanged: (activityId: string, next: Content["activity"][number] | null) => void;
@@ -49,7 +72,29 @@ function revision(content: Content, note: string): Content {
   };
 }
 
-export default function ContentDetail({ content, clientName, clientLogo, clientSlug, role, position, total, onClose, onDelete, onNavigate, onUpdate, onActivityAdded, onActivityChanged, onAction }: Props) {
+export default function ContentDetail({ content, clientName, clientLogo, clientSlug, role, position, total, onClose, onDelete, onNavigate, onUpdate, onActivityAdded, onActivityChanged, onAction, review, enterDirection = 0, origin = null, handleRef }: Props) {
+  const reduceMotion = useReducedMotion();
+  // No celular o detalhe é uma folha que sobe de baixo; no desktop, um cartão que nasce do card tocado.
+  const [isSheet, setIsSheet] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches);
+  const [entry] = useState(() => {
+    const h = typeof window !== "undefined" ? window.innerHeight : 800;
+    const w = typeof window !== "undefined" ? window.innerWidth : 400;
+    if (reduceMotion) return { x: 0, y: 0, scale: 1, opacity: 0, fade: enterDirection ? 1 : 0 };
+    if (enterDirection) return { x: enterDirection * (isSheet ? w : 140), y: 0, scale: 1, opacity: isSheet ? 1 : 0, fade: 1 };
+    if (isSheet) return { x: 0, y: h, scale: 1, opacity: 1, fade: 0 };
+    return { x: 0, y: 0, scale: 0.9, opacity: 0, fade: 0 };
+  });
+  const sheetX = useMotionValue(entry.x);
+  const sheetY = useMotionValue(entry.y);
+  const sheetScale = useMotionValue(entry.scale);
+  const sheetOpacity = useMotionValue(entry.opacity);
+  const scrimFade = useMotionValue(entry.fade);
+  const scrimOpacity = useTransform([sheetY, scrimFade], ([y, fade]: number[]) => fade * Math.max(0, 1 - y / (typeof window !== "undefined" ? window.innerHeight : 800)));
+  const [sheetOrigin, setSheetOrigin] = useState("50% 50%");
+  const closingTokenRef = useRef(0);
+  const gestureRef = useRef<{ id: number; zone: "grab" | "body" | "carousel"; startX: number; startY: number; baseX: number; baseY: number; axis: "x" | "y" | null; captured: boolean } | null>(null);
+  const actionBarRef = useRef<HTMLDivElement>(null);
+  const [celebrate, setCelebrate] = useState(false);
   const captionRef = useRef<HTMLDivElement>(null);
   const attachmentsRef = useRef<HTMLDivElement>(null);
   const [commentOpen, setCommentOpen] = useState(false);
@@ -145,7 +190,14 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") { requestCloseRef.current(); return; }
+      if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && !event.altKey && !event.metaKey && !event.ctrlKey) {
+        const active = document.activeElement as HTMLElement | null;
+        if (active?.closest("input, textarea, select, [contenteditable='true']") || dialogRef.current?.querySelector(".cover-modal-backdrop")) return;
+        event.preventDefault();
+        goToRef.current(event.key === "ArrowLeft" ? -1 : 1);
+        return;
+      }
       if (event.key === "Tab") {
         const items = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input, select, textarea, [tabindex="0"]') ?? []).filter(el => el.getClientRects().length && !el.classList.contains("sr-only"));
         const first = items[0], last = items[items.length - 1];
@@ -155,7 +207,7 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
     };
     window.addEventListener("keydown", onKey);
     return () => { document.body.style.overflow = previous; window.removeEventListener("keydown", onKey); };
-  }, [onClose]);
+  }, []);
   useEffect(() => {
     let active = true;
     const urls: string[] = [];
@@ -369,7 +421,7 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
       setFeedback("Não foi possível enviar o pedido de ajuste. Tente novamente.");
       return;
     }
-    setFeedback("Pedido enviado. Você pode enviar outros ajustes quando quiser.");
+    setFeedback(review && review.index < review.total - 1 ? "Pedido enviado! Abrindo o próximo post…" : "Pedido enviado. Você pode enviar outros ajustes quando quiser.");
     setAdjustOpen(false);
     setAdjustText("");
     setAdjustTarget("");
@@ -498,13 +550,190 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
   const instagramHandle = getInstagramHandle(clientSlug || clientName);
   const totalSlides = content.media?.length ?? content.slides?.length ?? 1;
 
-  return <div className="modal-backdrop detail-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <section ref={dialogRef} className="content-detail" role="dialog" aria-modal="true" aria-label={`Publicação: ${content.title}`}>
-      <div className="content-detail-top">
-        <span className="section-kicker">{content.format === "story" ? `STORY ${position + 1}` : `POST ${content.postNumber}`} · {formatLabel[content.format].toUpperCase()}</span>
-        <button ref={closeRef} className="icon-button" onClick={onClose} aria-label="Fechar publicação"><X size={21} /></button>
+  // ——— Movimento e gestos ———
+  const requestCloseRef = useRef<() => void>(() => {});
+  const goToRef = useRef<(direction: -1 | 1) => void>(() => {});
+  const navigatingRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 760px)");
+    const sync = () => setIsSheet(mq.matches);
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  // Entrada: a folha sobe, o cartão nasce do card tocado, ou o post vizinho desliza para o lugar.
+  useEffect(() => {
+    const section = dialogRef.current;
+    if (!isSheet && origin && section && !enterDirection) {
+      setSheetOrigin(`${origin.x - section.offsetLeft}px ${origin.y - section.offsetTop}px`);
+    }
+    if (reduceMotion) {
+      animate(sheetOpacity, 1, { duration: 0.18 });
+      animate(scrimFade, 1, { duration: 0.18 });
+      return;
+    }
+    animate(scrimFade, 1, { duration: 0.25, ease: "easeOut" });
+    animate(sheetX, 0, springCalm);
+    animate(sheetY, 0, springCalm);
+    animate(sheetScale, 1, springCalm);
+    animate(sheetOpacity, 1, { duration: 0.2, ease: "easeOut" });
+    // Só na montagem: os valores iniciais já vieram de `entry`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A barra de ações flutua sobre o conteúdo; o corpo reserva o espaço dela.
+  useEffect(() => {
+    const bar = actionBarRef.current;
+    const section = dialogRef.current;
+    if (!bar || !section) return;
+    const observer = new ResizeObserver(() => section.style.setProperty("--detail-bar-h", `${bar.offsetHeight}px`));
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
+
+  async function requestClose(velocity = 0) {
+    const token = ++closingTokenRef.current;
+    if (reduceMotion) {
+      await Promise.all([animate(sheetOpacity, 0, { duration: 0.15 }), animate(scrimFade, 0, { duration: 0.15 })]);
+    } else if (isSheet) {
+      // Sai pelo mesmo caminho por onde entrou: para baixo, herdando a velocidade do dedo.
+      await Promise.all([animate(sheetY, window.innerHeight, { type: "spring", bounce: 0, visualDuration: 0.3, velocity }), animate(sheetX, 0, springCalm)]);
+    } else {
+      await Promise.all([
+        animate(sheetScale, 0.92, { type: "spring", bounce: 0, visualDuration: 0.22 }),
+        animate(sheetOpacity, 0, { duration: 0.18 }),
+        animate(scrimFade, 0, { duration: 0.2 }),
+      ]);
+    }
+    if (token === closingTokenRef.current && mountedRef.current) onClose();
+  }
+
+  function hasNeighbor(direction: -1 | 1) {
+    return direction < 0 ? position > 0 : position < total - 1;
+  }
+
+  async function leave(direction: -1 | 1, velocity = 0) {
+    closingTokenRef.current++;
+    if (reduceMotion) {
+      await animate(sheetOpacity, 0, { duration: 0.12 });
+      return;
+    }
+    const distance = isSheet ? window.innerWidth : 140;
+    await Promise.all([
+      animate(sheetX, -direction * distance, { type: "spring", bounce: 0, visualDuration: 0.26, velocity }),
+      ...(isSheet ? [] : [animate(sheetOpacity, 0, { duration: 0.16 })]),
+    ]);
+  }
+
+  async function goTo(direction: -1 | 1, velocity = 0) {
+    if (!hasNeighbor(direction) || navigatingRef.current) return;
+    navigatingRef.current = true;
+    await leave(direction, velocity);
+    onNavigate(direction);
+    // Se nada substituiu este post, volta ao lugar em vez de ficar fora da tela.
+    window.setTimeout(() => {
+      if (!mountedRef.current) return;
+      navigatingRef.current = false;
+      animate(sheetX, 0, springCalm);
+      animate(sheetOpacity, 1, { duration: 0.15 });
+    }, 500);
+  }
+
+  useEffect(() => {
+    requestCloseRef.current = () => { void requestClose(); };
+    goToRef.current = (direction) => { void goTo(direction); };
+    if (handleRef) handleRef.current = { leave: (direction) => leave(direction), close: () => requestClose() };
+  });
+  useEffect(() => () => { if (handleRef) handleRef.current = null; }, [handleRef]);
+
+  function startGesture(event: ReactPointerEvent<HTMLElement>, zone: "grab" | "body") {
+    if (event.button > 0 || gestureRef.current) return;
+    if (!isSheet && (event.pointerType === "mouse" || zone === "grab")) return;
+    const target = event.target as HTMLElement;
+    if (target.closest("input, textarea, select, [contenteditable='true'], .cover-modal-backdrop")) return;
+    const onCarousel = zone === "body" && !!target.closest(".insta-media-frame") && !selectedAttachment && content.format === "carrossel" && totalSlides > 1;
+    gestureRef.current = { id: event.pointerId, zone: onCarousel ? "carousel" : zone, startX: event.clientX, startY: event.clientY, baseX: sheetX.get(), baseY: sheetY.get(), axis: null, captured: false };
+  }
+
+  function moveGesture(event: ReactPointerEvent<HTMLElement>) {
+    const gesture = gestureRef.current;
+    if (!gesture || gesture.id !== event.pointerId) return;
+    if (!gesture.axis) {
+      const dx = event.clientX - gesture.startX;
+      const dy = event.clientY - gesture.startY;
+      if (Math.hypot(dx, dy) < 10) return;
+      if (gesture.zone === "grab") gesture.axis = "y";
+      else if (Math.abs(dx) > Math.abs(dy) * 1.2) gesture.axis = "x";
+      else { gestureRef.current = null; return; } // gesto vertical no corpo: é rolagem
+      event.currentTarget.setPointerCapture(event.pointerId);
+      gesture.captured = true;
+      // Pega a folha onde ela está agora (mesmo no meio de uma animação), sem salto.
+      closingTokenRef.current++;
+      sheetX.stop();
+      sheetY.stop();
+      gesture.baseX = sheetX.get();
+      gesture.baseY = sheetY.get();
+      gesture.startX = event.clientX;
+      gesture.startY = event.clientY;
+    }
+    if (gesture.zone === "carousel") return;
+    if (gesture.axis === "y") {
+      const next = gesture.baseY + (event.clientY - gesture.startY);
+      sheetY.set(next < 0 ? rubberband(next, window.innerHeight) : next);
+    } else {
+      const raw = gesture.baseX + (event.clientX - gesture.startX);
+      sheetX.set(hasNeighbor(raw < 0 ? 1 : -1) ? raw : rubberband(raw, window.innerWidth));
+    }
+  }
+
+  function endGesture(event: ReactPointerEvent<HTMLElement>) {
+    const gesture = gestureRef.current;
+    if (!gesture || gesture.id !== event.pointerId) return;
+    gestureRef.current = null;
+    if (!gesture.axis) return;
+    if (gesture.zone === "carousel") {
+      const dx = event.clientX - gesture.startX;
+      if (Math.abs(dx) > 24) setSlideIndex((index) => Math.max(0, Math.min(totalSlides - 1, index + (dx < 0 ? 1 : -1))));
+      return;
+    }
+    if (gesture.axis === "y") {
+      const velocity = sheetY.getVelocity();
+      if (sheetY.get() > 0 && sheetY.get() + project(velocity) > window.innerHeight * 0.3) void requestClose(velocity);
+      else animate(sheetY, 0, { ...(Math.abs(velocity) > 300 ? springThrow : springCalm), velocity });
+      return;
+    }
+    const velocity = sheetX.getVelocity();
+    const projected = sheetX.get() + project(velocity);
+    const width = window.innerWidth;
+    const direction = projected < -width * 0.3 ? 1 : projected > width * 0.3 ? -1 : 0;
+    if (direction && hasNeighbor(direction)) void goTo(direction, velocity);
+    else animate(sheetX, 0, { ...(Math.abs(velocity) > 300 ? springThrow : springCalm), velocity });
+  }
+
+  function cancelGesture(event: ReactPointerEvent<HTMLElement>) {
+    const gesture = gestureRef.current;
+    if (!gesture || gesture.id !== event.pointerId) return;
+    gestureRef.current = null;
+    if (gesture.axis === "y") animate(sheetY, 0, springCalm);
+    if (gesture.axis === "x") animate(sheetX, 0, springCalm);
+  }
+
+  return <div className={`modal-backdrop detail-backdrop ${isSheet ? "is-sheet" : ""}`} onMouseDown={(event) => { if (event.target === event.currentTarget) requestClose(); }}>
+    <motion.div className="detail-scrim" style={{ opacity: scrimOpacity }} onMouseDown={() => requestClose()} aria-hidden="true" />
+    <motion.section ref={dialogRef} className={`content-detail ${isSheet ? "is-sheet" : ""}`} role="dialog" aria-modal="true" aria-label={`Publicação: ${content.title}`} style={{ x: sheetX, y: sheetY, scale: sheetScale, opacity: sheetOpacity, transformOrigin: sheetOrigin }}>
+      <div className="content-detail-top" onPointerDown={(event) => startGesture(event, "grab")} onPointerMove={moveGesture} onPointerUp={endGesture} onPointerCancel={cancelGesture}>
+        {isSheet && <span className="sheet-handle" aria-hidden="true" />}
+        <span className="section-kicker">{review ? <>REVISÃO · {review.index + 1} DE {review.total}<i className="detail-top-sub"> · {content.format === "story" ? `STORY ${position + 1}` : `POST ${content.postNumber}`}</i></> : <>{content.format === "story" ? `STORY ${position + 1}` : `POST ${content.postNumber}`} · {formatLabel[content.format].toUpperCase()}</>}</span>
+        <div className="detail-top-actions">
+          <button type="button" className="icon-button detail-top-nav" onClick={() => { goTo(-1); }} disabled={position <= 0} aria-label="Post anterior"><ArrowLeft size={19} /></button>
+          <button type="button" className="icon-button detail-top-nav" onClick={() => { goTo(1); }} disabled={position >= total - 1} aria-label="Próximo post"><ArrowRight size={19} /></button>
+          <button ref={closeRef} className="icon-button" onClick={() => requestClose()} aria-label="Fechar publicação"><X size={21} /></button>
+        </div>
       </div>
-      <div className="content-detail-body" ref={bodyRef}>
+      <div className="content-detail-body" ref={bodyRef} onPointerDown={(event) => startGesture(event, "body")} onPointerMove={moveGesture} onPointerUp={endGesture} onPointerCancel={cancelGesture}>
         <div className="content-detail-date">
           <span className="date-icon"><CalendarDays size={21} /></span>
           <div><span>DATA DA POSTAGEM</span><strong>{fullDate(content.date)}</strong></div>
@@ -604,7 +833,7 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
                 <strong className="insta-caption-author">{instagramHandle}</strong>{" "}
                 <span>{content.title}</span>
               </p>
-              {content.caption && (
+              {role === "equipe" && content.caption && (
                 <p className="insta-caption-snippet">
                   {content.caption.length > 140 ? `${content.caption.slice(0, 140)}...` : content.caption}
                 </p>
@@ -615,7 +844,7 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
         </div>
         <div className="content-detail-columns">
           <div className="content-detail-main">
-            <div className="content-detail-title"><div><span className="section-kicker">{content.category.toUpperCase()} · VERSÃO {content.version}</span><h2>{content.title}</h2></div><span className={`status-badge status-${content.status}`}><span className="status-dot" />{statusLabel[content.status]}</span></div>
+            <div className="content-detail-title"><div>{role === "equipe" && <span className="section-kicker">{content.category.toUpperCase()} · VERSÃO {content.version}</span>}<h2>{content.title}</h2></div><span className={`status-badge status-${content.status}`}><span className="status-dot" />{statusLabel[content.status]}</span></div>
             {editOpen && role === "equipe" ? <form className="edit-form content-edit" onSubmit={saveEdit}>
               <label>Título<input value={editTitle} onChange={(event) => setEditTitle(event.target.value)} required /></label>
               <label>Categoria<input value={editCategory} onChange={event => setEditCategory(event.target.value)} /></label>
@@ -971,15 +1200,16 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
             </div>
           </aside>
         </div>
-        <div className="content-detail-nav"><button onClick={() => { setSlideIndex(0); onNavigate(-1); }} disabled={position <= 0}><ArrowLeft size={17} /> Anterior</button><span>{position + 1} / {total}</span><button onClick={() => { setSlideIndex(0); onNavigate(1); }} disabled={position >= total - 1}>Próxima <ArrowRight size={17} /></button></div>
+        <div className="content-detail-nav"><button onClick={() => { goTo(-1); }} disabled={position <= 0}><ArrowLeft size={17} /> Anterior</button><span>{position + 1} / {total}</span><button onClick={() => { goTo(1); }} disabled={position >= total - 1}>Próxima <ArrowRight size={17} /></button></div>
       </div>
-      <div className="review-action-bar">
-        <div className="review-feedback" role="status" aria-live="polite">
+      {celebrate && <div className="approve-burst" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" /><path d="M20 33.5 28.5 42 45 24" /></svg></div>}
+      <div className="review-action-bar" ref={actionBarRef}>
+        <div className={`review-feedback ${feedback ? "has-message" : ""}`} role="status" aria-live="polite">
           {feedback || (content.status === "aprovado" ? "✓ Aprovado. Post pronto para agendamento." : content.status === "aguardando" ? "Confira a arte, a legenda e os anexos." : statusLabel[content.status])}
         </div>
         <div className="review-buttons">
           {role === "cliente" && content.status === "aguardando" && (
-            <button className="primary-button approve-button" onClick={async () => { const saved = await onAction("aprovado", "Conteúdo aprovado"); if (saved) { setAdjustOpen(false); setFeedback("Aprovado! O feed foi atualizado."); } }}>
+            <button className="primary-button approve-button" onClick={async () => { const saved = await onAction("aprovado", "Conteúdo aprovado"); if (saved) { setAdjustOpen(false); setCelebrate(true); window.setTimeout(() => setCelebrate(false), 1100); setFeedback(review && review.index < review.total - 1 ? "Aprovado! Abrindo o próximo post…" : "Aprovado! O feed foi atualizado."); } }}>
               <CheckCircle2 size={19} /> Aprovar post
             </button>
           )}
@@ -1013,8 +1243,8 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
             </>
           )}
 
-          <button className="outline-button" onClick={() => { setCommentOpen(true); setAdjustOpen(false); requestAnimationFrame(() => dialogRef.current?.querySelector(".comment-form")?.scrollIntoView({ behavior: "smooth", block: "center" })); }}>
-            <MessageCircle size={16} /> {role === "equipe" ? "Comentar / Anotar" : "Comentar"}
+          <button className="outline-button comment-button" aria-label={role === "equipe" ? "Comentar / Anotar" : "Comentar"} onClick={() => { setCommentOpen(true); setAdjustOpen(false); requestAnimationFrame(() => dialogRef.current?.querySelector(".comment-form")?.scrollIntoView({ behavior: "smooth", block: "center" })); }}>
+            <MessageCircle size={16} /> <span className="btn-label">{role === "equipe" ? "Comentar / Anotar" : "Comentar"}</span>
           </button>
           {role === "equipe" && <button className="primary-button" onClick={startEdit}>Editar post</button>}
         </div>
@@ -1226,6 +1456,6 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
         </div>
       )}
 
-    </section>
+    </motion.section>
   </div>;
 }

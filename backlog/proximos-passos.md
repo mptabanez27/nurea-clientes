@@ -57,3 +57,13 @@ O isolamento agora é aplicado no código das APIs. A produção ainda depende d
 
 - [ ] Piloto com um ou dois clientes e plano de saída do Trello.
 - [ ] Decidir hospedagem e configurar domínio sem expor dados antes de P0.
+
+## UX do cliente — revisão de 09/12/2026
+- [x] Modo "Revisar posts" com avanço automático para o próximo pendente.
+- [x] Detalhe enxuto para o cliente (legenda única, sem dados internos, ações em uma linha no celular).
+- [x] Cabeçalho e cards da grade alinhados no celular; mês inicial cai no mês atual, não em setembro.
+- [ ] Histórico simplificado para o cliente (sem registros internos da equipe).
+- [ ] Aviso de "o que mudou nesta versão" quando a equipe sobe uma nova versão.
+- [ ] Fontes de no mínimo 12 px no celular.
+- [ ] Miniaturas leves na grade.
+- [ ] Botão de WhatsApp com mensagem pronta no cartão de ajuda.

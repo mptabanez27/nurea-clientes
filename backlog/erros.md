@@ -59,4 +59,8 @@ Revisão de envio, gravação e prévia (08/12/2026, código; sem teste no ambie
 - **Seletor de mês não listava novo mês criado e perdia seleção após recarga (28/09/2026):** após criar um novo mês (ex.: Outubro de 2026), o menu suspenso de seleção continuava exibindo apenas "Setembro de 2026" ou descartava o mês criado ao sincronizar com o banco. Causas: ausência de persistência remota da tabela `month_cycles` ao disparar a criação, sobreposição total do mapa de meses locais pelo payload do servidor e ausência de descoberta de meses com conteúdos existentes. Corrigido com endpoint `POST /api/workspace/month`, enriquecimento de `loadWorkspaceData` para descobrir e garantir meses existentes/ativos e preservação de ciclos conhecidos no estado do cliente.
 - **Simplificação do fluxo de aprovação de posts (28/09/2026):** removido botão lateral redundante e modal intermediário de aprovação (WhatsApp/Equipe), unificando a aprovação diretamente no botão principal "Aprovar post" fixado no rodapé com atualização imediata de status.
 
+## Vidro (backdrop-filter) não aparecia no Chrome, Edge e Android — corrigido em 09/12/2026
+- Causa: o compilador de CSS do Next trata `backdrop-filter` e `-webkit-backdrop-filter` como a mesma propriedade e mantém só a última declarada. As regras declaravam a versão com prefixo por último, então só `-webkit-backdrop-filter` chegava ao navegador, e o Chrome não a reconhece.
+- Correção: `src/app/nurea-glass.css` usa apenas `backdrop-filter` nas regras e deixa o prefixo num bloco `@supports` próprio para Safari/iOS antigos.
+- Pendente: as regras antigas de `premium-theme.css` (selos dos cards, capa, etc.) ainda têm o par na ordem errada; onde importam, foram sobrescritas pelo arquivo novo.
 

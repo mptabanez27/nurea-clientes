@@ -23,3 +23,8 @@
 - Decisões registradas no histórico permaneciam visíveis, com correções como novos eventos. Desde 09/12/2026, a pedido do usuário, a equipe edita e apaga registros do histórico de posts de verdade (sem evento de correção), para reduzir ruído; o histórico do planejamento não mudou.
 
 - 08/12/2026: removido o limite de 8 posts do feed por mês, a pedido do usuário; a equipe controla a quantidade (posts extras recebem o próximo número em sequência). Incluído o formato "Estático" (uma imagem, como Arte).
+
+- 09/12/2026: o cliente ganhou o modo "Revisar posts". Um cartão no topo do feed mostra quantos posts aguardam aprovação; "Começar revisão" abre o primeiro pendente e, depois de aprovar ou pedir ajuste, abre sozinho o próximo ("Revisão · 1 de N"). No fim aparece "Tudo revisado!". Abrir um card pela grade sai desse modo.
+- 09/12/2026: o detalhe do post ficou mais enxuto para o cliente: a legenda aparece uma vez só (seção Legenda), categoria e versão ficam só na visão da equipe, e no celular a barra de ações ocupa uma linha, com as setas de post anterior/próximo no topo.
+- 09/12/2026: o portal adotou o material de vidro e o movimento no estilo Apple (folha com gestos no celular, molas, barra de navegação inferior em vidro, barra lateral recolhível no desktop). Detalhes em `contexto/design.md`. Biblioteca nova: `motion` (molas e gestos).
+

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { motion } from "motion/react";
 import MediaPreview from "./MediaPreview";
-import ContentDetail from "./ContentDetail";
+import ContentDetail, { type DetailHandle } from "./ContentDetail";
 import PlanDocument from "./PlanDocument";
 import { deleteLocalFile, getLocalFile, saveLocalFile } from "@/lib/localFiles";
 import { mediaAccept, validateMediaFiles } from "@/lib/media";
@@ -19,6 +20,8 @@ import {
   Grid3X3,
   GripVertical,
   Home,
+  IndentDecrease,
+  IndentIncrease,
   Instagram,
   Layers,
   LayoutGrid,
@@ -124,6 +127,33 @@ export default function Portal({
   const [copiedLink, setCopiedLink] = useState(false);
   const [view, setView] = useState<View>("feed");
   const [pendingOnly, setPendingOnly] = useState(false);
+  // Modo "Revisar posts": fila dos posts aguardando aprovação, aberta um por um.
+  const [reviewQueue, setReviewQueue] = useState<string[] | null>(null);
+  const [reviewDone, setReviewDone] = useState(false);
+  const reviewTimerRef = useRef<number | null>(null);
+  // Como o detalhe deve entrar: da grade (origem do card) ou deslizando de um post vizinho.
+  const [detailEntry, setDetailEntry] = useState<{ direction: -1 | 0 | 1; origin: { x: number; y: number } | null }>({ direction: 0, origin: null });
+  const detailHandleRef = useRef<DetailHandle | null>(null);
+  // Barra lateral fixa ou recolhida (aparece ao passar o mouse na borda), como o painel lateral do Chrome.
+  const [sidebarPinned, setSidebarPinned] = useState(true);
+  const [sidebarPeek, setSidebarPeek] = useState(false);
+  const sidebarPeekTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    try { if (localStorage.getItem("nurea-sidebar-pinned") === "0") setSidebarPinned(false); } catch { /* segue fixa */ }
+  }, []);
+  function toggleSidebarPinned() {
+    const next = !sidebarPinned;
+    setSidebarPinned(next);
+    setSidebarPeek(!next);
+    try { localStorage.setItem("nurea-sidebar-pinned", next ? "1" : "0"); } catch { /* sem persistência */ }
+  }
+  function peekSidebar(show: boolean) {
+    if (sidebarPeekTimerRef.current) window.clearTimeout(sidebarPeekTimerRef.current);
+    sidebarPeekTimerRef.current = null;
+    if (show) setSidebarPeek(true);
+    else sidebarPeekTimerRef.current = window.setTimeout(() => setSidebarPeek(false), 280);
+  }
+  useEffect(() => () => { if (reviewTimerRef.current) window.clearTimeout(reviewTimerRef.current); }, []);
   const [feedMode, setFeedMode] = useState<FeedMode>("grid");
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -179,7 +209,7 @@ export default function Portal({
   // vários anexos) partam do estado atual e não de uma cópia antiga da tela.
   const latestContentsRef = useRef<{ key: string; contents: Content[] }>({ key: "", contents: [] });
   // Mês em foco: o carregado da nuvem; antes disso, o último aberto neste navegador ou o mês atual.
-  const activeMonthKey = workspaces[clientId]?.monthKey ?? monthPrefs?.[clientId] ?? workspace.monthKey ?? currentMonthKey();
+  const activeMonthKey = workspaces[clientId]?.monthKey ?? monthPrefs?.[clientId] ?? currentMonthKey();
   const contentsKey = `${clientId}:${activeMonthKey}`;
   if (latestContentsRef.current.key !== contentsKey || latestContentsRef.current.contents !== workspace.contents) {
     latestContentsRef.current = { key: contentsKey, contents: workspace.contents };
@@ -581,14 +611,62 @@ export default function Portal({
     setSelectedId(null);
   }
 
+  function clearReviewTimer() {
+    if (reviewTimerRef.current) window.clearTimeout(reviewTimerRef.current);
+    reviewTimerRef.current = null;
+  }
+
   function openDetail(id: string, trigger?: HTMLElement) {
-    lastTriggerRef.current = trigger ?? null;
+    clearReviewTimer();
+    if (trigger) {
+      // Abrir um card direto da grade sai do modo de revisão.
+      lastTriggerRef.current = trigger;
+      setReviewQueue(null);
+      const rect = trigger.getBoundingClientRect();
+      setDetailEntry({ direction: 0, origin: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } });
+    }
     setSelectedId(id);
   }
 
   function closeDetail() {
+    clearReviewTimer();
+    setReviewQueue(null);
     setSelectedId(null);
     requestAnimationFrame(() => lastTriggerRef.current?.focus());
+  }
+
+  function startReview(trigger?: HTMLElement) {
+    const ids = visibleFeed.filter((content) => content.status === "aguardando").map((content) => content.id);
+    if (!ids.length) return;
+    setReviewDone(false);
+    setReviewQueue(ids);
+    lastTriggerRef.current = trigger ?? null;
+    const rect = trigger?.getBoundingClientRect();
+    setDetailEntry({ direction: 0, origin: rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null });
+    openDetail(ids[0]);
+  }
+
+  // Depois de aprovar ou pedir ajuste na revisão, abre o próximo post ainda pendente.
+  function advanceReview(currentId: string) {
+    const queue = reviewQueue;
+    if (!queue) return;
+    const latest = latestContentsRef.current.contents;
+    const nextId = queue.slice(queue.indexOf(currentId) + 1).find((id) => latest.find((item) => item.id === id)?.status === "aguardando");
+    clearReviewTimer();
+    reviewTimerRef.current = window.setTimeout(async () => {
+      reviewTimerRef.current = null;
+      if (nextId) {
+        // O post atual sai pela esquerda e o próximo entra pela direita.
+        await detailHandleRef.current?.leave(1);
+        setDetailEntry({ direction: 1, origin: null });
+        setSelectedId(nextId);
+        return;
+      }
+      setPendingOnly(false);
+      setReviewDone(true);
+      if (detailHandleRef.current) await detailHandleRef.current.close();
+      else closeDetail();
+    }, 900);
   }
 
   function updateContent(id: string, transform: (content: Content) => Content) {
@@ -884,15 +962,17 @@ export default function Portal({
   }
 
   return (
-    <div className="portal-shell">
+    <div className={`portal-shell ${sidebarPinned ? "" : "sidebar-unpinned"} ${sidebarPeek ? "sidebar-peek" : ""}`}>
+      {!sidebarPinned && <div className="sidebar-hotspot" onMouseEnter={() => peekSidebar(true)} aria-hidden="true" />}
       <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
       {syncFeedback && <div className="portal-feedback" role="alert">{syncFeedback}<button type="button" onClick={() => setSyncFeedback(null)} aria-label="Dispensar aviso"><X size={14} /></button></div>}
-      <aside inert={!!selected} className={`sidebar ${menuOpen ? "sidebar-open" : ""}`} aria-label="Navegação principal">
+      <aside inert={!!selected} className={`sidebar ${menuOpen ? "sidebar-open" : ""}`} aria-label="Navegação principal" onMouseEnter={() => { if (!sidebarPinned) peekSidebar(true); }} onMouseLeave={() => { if (!sidebarPinned) peekSidebar(false); }} onFocus={() => { if (!sidebarPinned) peekSidebar(true); }} onBlur={(event) => { if (!sidebarPinned && !event.currentTarget.contains(event.relatedTarget as Node)) peekSidebar(false); }}>
         <div className="sidebar-head">
           <div className="brand">
             <img src="/brand/logopng1.svg" alt="Nurea" width="172" height="50" />
           </div>
           <button className="icon-button mobile-only" onClick={() => setMenuOpen(false)} aria-label="Fechar menu"><X size={20} /></button>
+          <button type="button" className="icon-button sidebar-pin" onClick={toggleSidebarPinned} aria-pressed={!sidebarPinned} aria-label={sidebarPinned ? "Recolher menu lateral" : "Fixar menu lateral"} title={sidebarPinned ? "Recolher menu (aparece ao passar o mouse na borda)" : "Fixar menu"}>{sidebarPinned ? <IndentDecrease size={18} /> : <IndentIncrease size={18} />}</button>
         </div>
         <div className="client-switcher">
           {!fixedClient && role === "equipe" ? <>
@@ -972,6 +1052,7 @@ export default function Portal({
       <div inert={!!selected} className="main-shell">
         <header className="topbar">
           <button className="icon-button mobile-only" onClick={() => setMenuOpen(true)} aria-label="Abrir menu"><Menu size={22} /></button>
+          {!sidebarPinned && <button type="button" className="icon-button topbar-sidebar-toggle" onMouseEnter={() => peekSidebar(true)} onMouseLeave={() => peekSidebar(false)} onClick={toggleSidebarPinned} aria-label="Fixar menu lateral" title="Fixar menu"><IndentIncrease size={18} /></button>}
           <div className="topbar-path"><span className="breadcrumb-context">Nurea <i>/</i> {workspace.clientName} <i>/</i></span><strong>{view === "feed" ? "Conteúdos" : view === "stories" ? "Stories" : "Planejamento"}</strong></div>
           <div className="topbar-actions">
             {role === "equipe" && (
@@ -1018,8 +1099,10 @@ export default function Portal({
               </div>)}
             </div>
             </details>
+            {role === "cliente" && pendingCount > 0 && <div className="review-start-card"><div><strong>{pendingCount === 1 ? "1 post aguardando sua aprovação" : `${pendingCount} posts aguardando sua aprovação`}</strong><span>Veja um por um e aprove ou peça ajuste.</span></div><button type="button" className="primary-button" onClick={(event) => startReview(event.currentTarget)}>Começar revisão <ArrowRight size={16} /></button></div>}
+            {role === "cliente" && pendingCount === 0 && reviewDone && <div className="review-done-card" role="status"><CheckCircle2 size={20} /><div><strong>Tudo revisado!</strong><span>Obrigado. A equipe Nurea já recebeu suas aprovações e pedidos de ajuste.</span></div><button type="button" className="icon-button" onClick={() => setReviewDone(false)} aria-label="Dispensar aviso"><X size={16} /></button></div>}
             <div className="feed-toolbar"><button className={`pending-filter ${pendingOnly ? "active" : ""}`} aria-pressed={pendingOnly} onClick={() => setPendingOnly(!pendingOnly)}>{pendingCount ? `${pendingCount} para aprovar` : "Nenhuma aprovação pendente"}{pendingOnly && " · Ver todos"}</button><div>{role === "equipe" && <button className="primary-button" onClick={() => { setNewFormat("arte"); setNewDate(`${activeMonthKey}-01`); setNewOpen(true); }}><Plus size={17} /> Novo conteúdo</button>}<button className="stories-shortcut" onClick={() => navigate("stories")}><span className="story-nav-icon" /> Stories <ArrowRight size={14} /></button></div></div>
-            {role === "equipe" && <div className="team-note"><strong>Visão da equipe</strong><span>Itens em preparação são visíveis apenas aqui. Arraste qualquer card para mudar sua posição e reordenar automaticamente a numeração do feed (máx. 8 posts).</span></div>}
+            {role === "equipe" && <div className="team-note"><strong>Visão da equipe</strong><span>Itens em preparação são visíveis apenas aqui. Arraste qualquer card para mudar sua posição e reordenar automaticamente a numeração do feed.</span></div>}
             <div className="section-heading">
               <div>
                 <h2>Prévia do feed</h2>
@@ -1076,7 +1159,17 @@ export default function Portal({
         </main>
       </div>
 
-      {selected && <ContentDetail key={`${clientId}-${selected.id}`} content={selected} clientName={workspace.clientName} clientLogo={logoUrl ?? undefined} clientSlug={clientId} role={role} position={selectedPosition} total={currentList.length} onClose={closeDetail} onDelete={deleteSelectedContent} onNavigate={(direction) => { const next = currentList[selectedPosition + direction]; if (next) openDetail(next.id); }} onUpdate={(transform) => updateContent(selected.id, transform)} onActivityAdded={(activity) => setWorkspace((current) => ({ ...current, contents: current.contents.map((item) => item.id === selected.id ? { ...item, activity: [activity, ...item.activity] } : item) }))} onActivityChanged={(activityId, next) => setWorkspace((current) => ({ ...current, contents: current.contents.map((item) => item.id === selected.id ? { ...item, activity: next ? item.activity.map((entry) => entry.id === activityId ? next : entry) : item.activity.filter((entry) => entry.id !== activityId) } : item) }))} onAction={(status, action, note, author) => actionOnContent(selected.id, status, action, note, author)} />}
+      <nav className="mobile-tabbar" aria-label="Seções do portal">
+        {([["feed", "Conteúdos", <Grid3X3 key="i" size={19} />], ["stories", "Stories", <span key="i" className="story-nav-icon" />], ["planejamento", "Planejamento", <FileText key="i" size={19} />]] as const).map(([key, label, icon]) => (
+          <button key={key} type="button" className={view === key ? "active" : ""} aria-current={view === key ? "page" : undefined} onClick={() => navigate(key)}>
+            {view === key && <motion.span layoutId="tabbar-pill" className="tabbar-pill" transition={{ type: "spring", bounce: 0.15, visualDuration: 0.32 }} />}
+            <span className="tabbar-icon">{icon}</span>
+            <span className="tabbar-label">{label}</span>
+          </button>
+        ))}
+      </nav>
+
+      {selected && <ContentDetail key={`${clientId}-${selected.id}`} content={selected} clientName={workspace.clientName} clientLogo={logoUrl ?? undefined} clientSlug={clientId} role={role} position={selectedPosition} total={currentList.length} onClose={closeDetail} onDelete={deleteSelectedContent} onNavigate={(direction) => { const next = currentList[selectedPosition + direction]; if (next) { setDetailEntry({ direction, origin: null }); openDetail(next.id); } }} enterDirection={detailEntry.direction} origin={detailEntry.origin} handleRef={detailHandleRef} onUpdate={(transform) => updateContent(selected.id, transform)} onActivityAdded={(activity) => setWorkspace((current) => ({ ...current, contents: current.contents.map((item) => item.id === selected.id ? { ...item, activity: [activity, ...item.activity] } : item) }))} onActivityChanged={(activityId, next) => setWorkspace((current) => ({ ...current, contents: current.contents.map((item) => item.id === selected.id ? { ...item, activity: next ? item.activity.map((entry) => entry.id === activityId ? next : entry) : item.activity.filter((entry) => entry.id !== activityId) } : item) }))} review={reviewQueue && reviewQueue.includes(selected.id) ? { index: reviewQueue.indexOf(selected.id), total: reviewQueue.length } : undefined} onAction={async (status, action, note, author) => { const saved = await actionOnContent(selected.id, status, action, note, author); if (saved && reviewQueue && role === "cliente" && (action === "Conteúdo aprovado" || action.startsWith("Ajuste solicitado"))) advanceReview(selected.id); return saved; }} />}
 
       {logoEditorOpen && <div className="logo-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeLogo(); }}>
         <section className="logo-modal" role="dialog" aria-modal="true" aria-labelledby="logo-modal-title">

@@ -49,3 +49,17 @@ A leitura, a navegação, as tabelas, os dados e os controles usam Plus Jakarta 
 O vidro fosco fica restrito à navegação superior, aos controles sobrepostos do espaço do cliente e à barra fixa de revisão. Capa, cartões do feed, planejamento e superfícies de conteúdo são opacos. As peças e logos dos clientes não recebem filtro, zoom decorativo nem máscara da marca Nurea. O foco visível usa contorno de 2 px com dourado escuro sobre fundo claro e dourado sobre navegação escura. Movimento reduzido desativa animações e transições; transparência reduzida e navegadores sem backdrop-filter usam fundos opacos.
 
 Esta atualização é visual. Mantém a estrutura mobile-first de planejamento, feed, aprovação e pedido de ajustes, sem alterar texto factual, regras de negócio, APIs, autenticação, permissões, dados ou armazenamento. Nenhuma publicação foi feita.
+
+## Material de vidro e movimento — 09/12/2026
+
+A pedido do usuário, o portal adotou o vidro e o movimento no estilo Apple (Designing Fluid Interfaces). Isso substitui a restrição de 30/09 que limitava o vidro ao cabeçalho e à barra de revisão. As regras ficam em `src/app/nurea-glass.css`.
+
+- Três pesos de material: claro (`--glass-light`, barras e controles flutuantes), folha (`--glass-sheet`, quase sólido, para leitura) e verde escuro (`--glass-forest`, menu lateral recolhido).
+- Vidro só como camada flutuante sobre conteúdo: cabeçalho, barra de ações do detalhe, barra de navegação inferior no celular, fundo escurecido atrás do detalhe e menu lateral em sobreposição. A arte do cliente nunca recebe vidro nem filtro, e não há vidro sobre vidro.
+- Um fundo com dois brilhos discretos (dourado e verde) dá ao vidro algo para refratar.
+- No celular, o detalhe é uma folha que sobe de baixo, com alça; arrastar o topo para baixo fecha, e deslizar o corpo para os lados troca de post (com resistência no primeiro e no último). Em carrosséis, deslizar sobre a arte troca a página.
+- No desktop, o detalhe nasce do card clicado e volta para ele; as setas do teclado trocam de post.
+- Molas sem quique por padrão; um pouco de quique só quando o gesto traz impulso. A liberação usa a velocidade do dedo e a projeção de impulso da Apple.
+- Botões respondem já ao pressionar (escala 0,96). A aprovação desenha um ✓.
+- A barra lateral pode ser recolhida no desktop (botão ao lado da logo); recolhida, aparece em vidro escuro ao passar o mouse na borda esquerda e some ao sair. A escolha fica salva no navegador.
+- "Reduzir movimento" troca molas e deslizes por esmaecimentos curtos; "reduzir transparência" usa fundos sólidos; "aumentar contraste" usa barras brancas com borda.

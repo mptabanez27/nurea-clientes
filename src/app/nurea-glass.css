@@ -1,0 +1,233 @@
+/*
+ * Material Nurea (vidro) e movimento — 09/12/2026.
+ * Vidro só como camada flutuante sobre conteúdo (barras, folha, navegação), nunca sobre a arte do cliente
+ * e nunca vidro sobre vidro. Carregado por último.
+ *
+ * Atenção: o compilador de CSS do Next trata `backdrop-filter` e `-webkit-backdrop-filter` como a mesma
+ * propriedade e mantém só a última declarada. Por isso as regras usam apenas `backdrop-filter` e o prefixo
+ * fica num bloco @supports próprio (Safari/iOS anteriores ao 18), no fim do arquivo.
+ */
+:root {
+  /* Três pesos de material */
+  --glass-light: rgba(251, 250, 247, .62);      /* barras e controles flutuantes */
+  --glass-sheet: rgba(251, 250, 247, .94);      /* folha do detalhe (quase sólida, para leitura) */
+  --glass-forest: rgba(11, 30, 24, .9);        /* estrutura escura (menu recolhido) */
+  --glass-blur: blur(22px) saturate(170%);
+  --glass-edge: rgba(255, 255, 255, .72);       /* borda clara = luz batendo no material */
+  --glass-shadow: 0 14px 40px rgba(11, 30, 24, .16);
+  --ease-out-soft: cubic-bezier(.16, 1, .3, 1);
+}
+
+/* Fundo com profundidade discreta, para o vidro ter o que refratar */
+body {
+  background:
+    radial-gradient(55vw 45vh at 100% -5%, rgba(199, 165, 107, .17), transparent 62%),
+    radial-gradient(60vw 55vh at -10% 105%, rgba(56, 80, 71, .13), transparent 62%),
+    var(--paper, #f7f4ee);
+  background-attachment: fixed;
+}
+
+/* Toque: resposta já no pressionar */
+:where(.primary-button, .outline-button, .icon-button, .pending-filter, .stories-shortcut, .text-button, .feed-tile, .mobile-tabbar button, .view-switch button) {
+  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+}
+:where(.primary-button, .outline-button, .icon-button, .pending-filter, .stories-shortcut, .mobile-tabbar button, .view-switch button):active:not(:disabled) {
+  transform: scale(.96);
+  transition-duration: 90ms;
+}
+.feed-tile:active { transform: scale(.98); transition: transform 90ms ease-out; }
+
+/* ——— Detalhe do post ——— */
+.detail-backdrop { background: transparent !important; backdrop-filter: none !important; animation: none !important; }
+.detail-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(7, 27, 21, .46);
+  backdrop-filter: blur(14px) saturate(130%);
+}
+.content-detail { position: relative; z-index: 1; animation: none !important; will-change: transform; }
+.content-detail-body { padding-bottom: calc(var(--detail-bar-h, 96px) + 8px); }
+@media (min-width: 761px) {
+  .content-detail-body { touch-action: pan-y; }
+}
+
+/* Barra de ações flutuante em vidro, com o conteúdo passando por baixo */
+.review-action-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  border-top: 1px solid var(--glass-edge);
+  background: var(--glass-light) !important;
+  backdrop-filter: var(--glass-blur) !important;
+  box-shadow: 0 -10px 30px rgba(11, 30, 24, .07);
+}
+
+/* ✓ de aprovação: o traço se desenha */
+.approve-burst {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  animation: burst-fade 1.1s ease forwards;
+}
+.approve-burst svg { width: 96px; height: 96px; filter: drop-shadow(0 10px 24px rgba(11, 30, 24, .25)); }
+.approve-burst circle { fill: rgba(23, 60, 46, .92); stroke: none; transform-origin: center; animation: burst-pop .42s cubic-bezier(.34, 1.4, .64, 1) both; }
+.approve-burst path { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 40; stroke-dashoffset: 40; animation: burst-draw .34s .16s ease-out forwards; }
+@keyframes burst-pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes burst-draw { to { stroke-dashoffset: 0; } }
+@keyframes burst-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Folha no celular: sobe de baixo, alça de arrasto, cantos arredondados */
+@media (max-width: 760px) {
+  .detail-backdrop.is-sheet { padding: max(10px, env(safe-area-inset-top)) 0 0 !important; align-items: end; place-items: end stretch; }
+  .content-detail.is-sheet {
+    width: 100%;
+    height: calc(100dvh - max(10px, env(safe-area-inset-top)));
+    max-height: none;
+    border-radius: 22px 22px 0 0;
+    background: var(--glass-sheet);
+    box-shadow: 0 -18px 50px rgba(7, 27, 21, .28);
+  }
+  .content-detail.is-sheet .content-detail-top { position: relative; padding-top: 18px; touch-action: none; border-radius: 22px 22px 0 0; }
+  .content-detail.is-sheet .content-detail-body { touch-action: pan-y; }
+  .sheet-handle {
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    width: 38px;
+    height: 5px;
+    margin-left: -19px;
+    border-radius: 3px;
+    background: rgba(11, 30, 24, .22);
+  }
+  /* Barra de ações como pílula flutuante */
+  .review-action-bar {
+    left: 10px;
+    right: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    padding: 10px !important;
+    border: 1px solid var(--glass-edge);
+    border-radius: 20px;
+    box-shadow: var(--glass-shadow);
+  }
+  .content-detail-body { padding-bottom: calc(var(--detail-bar-h, 80px) + 24px); }
+}
+
+/* ——— Barra de navegação inferior (celular) ——— */
+.mobile-tabbar { display: none; }
+@media (max-width: 760px) {
+  .content-area { padding-bottom: 104px; }
+  .mobile-tabbar {
+    position: fixed;
+    z-index: 60;
+    left: 50%;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    display: flex;
+    gap: 2px;
+    padding: 5px;
+    border: 1px solid var(--glass-edge);
+    border-radius: 999px;
+    background: var(--glass-light);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow);
+  }
+  .mobile-tabbar button {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    min-width: 92px;
+    min-height: 50px;
+    padding: 7px 12px 6px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: #385047;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .mobile-tabbar button.active { color: #f7f4ee; }
+  .tabbar-pill { position: absolute; inset: 0; z-index: 0; border-radius: 999px; background: #173c2e; box-shadow: 0 4px 12px rgba(11, 30, 24, .25); }
+  .tabbar-icon, .tabbar-label { position: relative; z-index: 1; }
+  .tabbar-icon { display: grid; place-items: center; height: 20px; }
+  .mobile-tabbar .story-nav-icon { width: 17px; height: 17px; border-color: currentColor; }
+  /* O atalho de Stories e o rodapé repetem a barra inferior */
+  .feed-footer button { display: none; }
+}
+
+/* ——— Cabeçalho em vidro ——— */
+@supports (backdrop-filter: blur(1px)) {
+  .topbar {
+    background: rgba(247, 244, 238, .66) !important;
+    backdrop-filter: var(--glass-blur) !important;
+    border-bottom-color: rgba(11, 30, 24, .06) !important;
+  }
+}
+
+/* ——— Barra lateral recolhível (desktop) ——— */
+.sidebar-pin, .topbar-sidebar-toggle, .sidebar-hotspot { display: none; }
+@media (min-width: 761px) {
+  .sidebar-head { gap: 8px; }
+  .sidebar-pin {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    color: rgba(247, 244, 238, .72);
+    background: rgba(247, 244, 238, .06);
+  }
+  .sidebar-pin:hover { color: #f7f4ee; background: rgba(247, 244, 238, .14); }
+  .main-shell { transition: margin-left .42s var(--ease-out-soft); }
+  .sidebar { transition: transform .42s var(--ease-out-soft), box-shadow .3s ease, background-color .3s ease; }
+
+  .sidebar-unpinned .main-shell { margin-left: 0; }
+  .sidebar-unpinned .sidebar { transform: translateX(calc(-100% - 16px)); }
+  .sidebar-unpinned.sidebar-peek .sidebar {
+    transform: none;
+    background: var(--glass-forest);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: 24px 0 60px rgba(11, 30, 24, .28);
+  }
+  .sidebar-hotspot { display: block; position: fixed; z-index: 29; inset: 0 auto 0 0; width: 14px; }
+  .topbar-sidebar-toggle {
+    display: inline-grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    margin-right: 6px;
+    border-radius: 50%;
+    color: #0b1e18;
+  }
+  .topbar-sidebar-toggle:hover { background: rgba(11, 30, 24, .06); }
+}
+
+/* ——— Acessibilidade ——— */
+@media (prefers-reduced-motion: reduce) {
+  .main-shell, .sidebar { transition-duration: .01ms !important; }
+  .approve-burst, .approve-burst circle, .approve-burst path { animation-duration: .01ms !important; animation-delay: 0s !important; }
+  :where(.primary-button, .outline-button, .icon-button, .feed-tile):active { transform: none !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .detail-scrim { background: rgba(7, 27, 21, .82); backdrop-filter: none; }
+  .review-action-bar, .mobile-tabbar, .topbar { background: var(--paper, #f7f4ee) !important; backdrop-filter: none !important; }
+  .content-detail.is-sheet { background: #fbfaf7; }
+  .sidebar-unpinned.sidebar-peek .sidebar { background: #0b1e18; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .review-action-bar, .mobile-tabbar { background: #fff !important; border-color: #0b1e18 !important; }
+}
+
+/* Safari/iOS anteriores ao 18 só entendem a versão com prefixo */
+@supports (-webkit-backdrop-filter: blur(1px)) and (not (backdrop-filter: blur(1px))) {
+  .detail-scrim { -webkit-backdrop-filter: blur(14px) saturate(130%); }
+  .review-action-bar, .mobile-tabbar, .topbar, .sidebar-unpinned.sidebar-peek .sidebar { -webkit-backdrop-filter: blur(22px) saturate(170%) !important; }
+}

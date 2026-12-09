@@ -6,6 +6,8 @@ import "./globals.css";
 import "./portal-refresh.css";
 import "./mobile-emphasis.css";
 import "./premium-theme.css";
+import "./ux-fixes.css";
+import "./nurea-glass.css";
 
 const playfair = localFont({
   src: "../../public/fonts/Playfair-72pt-Regular.ttf",
