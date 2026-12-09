@@ -1,4 +1,4 @@
-export type ContentFormat = "arte" | "carrossel" | "reels" | "story";
+export type ContentFormat = "arte" | "estatico" | "carrossel" | "reels" | "story";
 export type ContentStatus = "producao" | "aguardando" | "ajuste" | "aprovado" | "agendado" | "publicado";
 export type PlanStatus = "rascunho" | "aguardando" | "ajuste" | "aprovado";
 
@@ -86,7 +86,7 @@ export function ensurePostNumbers(contents: Content[]): Content[] {
 }
 
 export const formatLabel: Record<ContentFormat, string> = {
-  arte: "Arte", carrossel: "Carrossel", reels: "Reels", story: "Story original",
+  arte: "Arte", estatico: "Estático", carrossel: "Carrossel", reels: "Reels", story: "Story original",
 };
 
 export const statusLabel: Record<ContentStatus, string> = {

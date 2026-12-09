@@ -19,7 +19,7 @@ export function validateMediaFiles(files: File[], format: ContentFormat): string
   for (const file of files) {
     if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) return "Escolha arquivos de imagem ou vídeo.";
     if (format === "reels" && !file.type.startsWith("video/")) return "Reels precisa de um arquivo de vídeo.";
-    if ((format === "arte" || format === "carrossel") && !file.type.startsWith("image/")) return "Este formato precisa de imagem.";
+    if ((format === "arte" || format === "estatico" || format === "carrossel") && !file.type.startsWith("image/")) return "Este formato precisa de imagem.";
     if (file.size > (file.type.startsWith("video/") ? 100 : 20) * 1024 * 1024) return "Limite local: 20 MB por imagem ou 100 MB por vídeo.";
   }
   return null;

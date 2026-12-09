@@ -21,3 +21,5 @@
 - A simulação em grade oferece mês selecionado ou todos os conteúdos já disponíveis ao cliente no portal, em ordem de data mais recente. O perfil Studio Rose usa `@studiorosebrighenti`. A prévia não representa publicação automática no Instagram.
 - A aprovação do planejamento exige arquivo próprio; o exemplo não é documento enviável. Novos posts começavam após aprovação do planejamento; em 08/12/2026 essa trava foi removida (tela e `/api/contents`) a pedido do usuário: conteúdos podem ser cadastrados sem planejamento.
 - Decisões registradas no histórico permanecem visíveis; a equipe pode lançar uma correção ou desconsideração como novo evento.
+
+- 08/12/2026: removido o limite de 8 posts do feed por mês, a pedido do usuário; a equipe controla a quantidade (posts extras recebem o próximo número em sequência). Incluído o formato "Estático" (uma imagem, como Arte).

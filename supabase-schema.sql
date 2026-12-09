@@ -42,7 +42,7 @@ create table if not exists public.contents (
   post_number integer,
   title text not null,
   category text default 'Geral' not null,
-  format text not null, -- 'arte', 'carrossel', 'reels', 'story'
+  format text not null, -- 'arte', 'estatico', 'carrossel', 'reels', 'story'
   date text not null,
   status text default 'producao' not null,
   caption text default '',

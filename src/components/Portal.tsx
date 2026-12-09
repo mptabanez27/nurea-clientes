@@ -207,7 +207,7 @@ export default function Portal({
     const reordered = [...feedItems];
     const [moved] = reordered.splice(sourceIndex, 1);
     reordered.splice(targetIndex, 0, moved);
-    const updatedFeed = reordered.slice(0, 8).map((item, index) => ({ ...item, postNumber: index + 1 }));
+    const updatedFeed = reordered.map((item, index) => ({ ...item, postNumber: index + 1 }));
     setWorkspace((current) => ({ ...current, contents: [...updatedFeed, ...storyItems] }));
     checkedApi("/api/contents/reorder", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -646,10 +646,6 @@ export default function Portal({
   async function createContent(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!newTitle.trim() || !newDate || newSaving) return;
-    if (newFormat !== "story" && feedContents.length >= 8) {
-      setNewMediaError("Limite de 8 posts no feed atingido para este mês. Exclua um post para adicionar outro, ou crie um Story.");
-      return;
-    }
     const error = validateMediaFiles(newMediaFiles, newFormat);
     if (error) { setNewMediaError(error); return; }
     setNewSaving(true);
@@ -678,17 +674,12 @@ export default function Portal({
       return;
     }
 
-    // Encontra o primeiro número livre entre 1 e 8
+    // Encontra o primeiro número livre (sem limite de posts por mês)
     let nextPostNum: number | undefined;
     if (newFormat !== "story") {
       const existingNums = new Set(feedContents.map((c) => c.postNumber).filter(Boolean));
-      for (let i = 1; i <= 8; i++) {
-        if (!existingNums.has(i)) {
-          nextPostNum = i;
-          break;
-        }
-      }
-      if (!nextPostNum) nextPostNum = Math.min(8, feedContents.length + 1);
+      nextPostNum = 1;
+      while (existingNums.has(nextPostNum)) nextPostNum += 1;
     }
 
     const newId = uid();
@@ -723,8 +714,7 @@ export default function Portal({
       const nextContents = [...prev.contents, content];
       const feed = nextContents
         .filter((c) => c.format !== "story")
-        .sort((a, b) => (a.postNumber ?? 0) - (b.postNumber ?? 0))
-        .slice(0, 8);
+        .sort((a, b) => (a.postNumber ?? 0) - (b.postNumber ?? 0));
       const stories = nextContents.filter((c) => c.format === "story");
       return { ...prev, contents: [...feed, ...stories] };
     });
@@ -826,7 +816,7 @@ export default function Portal({
       const remaining = workspace.contents.filter((item) => item.id !== selected.id);
       const feed = remaining.filter((item) => item.format !== "story");
       const stories = remaining.filter((item) => item.format === "story");
-      const updatedFeed = feed.slice(0, 8).map((item, index) => ({ ...item, postNumber: index + 1 }));
+      const updatedFeed = feed.map((item, index) => ({ ...item, postNumber: index + 1 }));
       setWorkspace((current) => ({ ...current, contents: [...updatedFeed, ...stories] }));
       closeDetail();
       if (selected.format !== "story") {
@@ -1028,7 +1018,7 @@ export default function Portal({
               </div>)}
             </div>
             </details>
-            <div className="feed-toolbar"><button className={`pending-filter ${pendingOnly ? "active" : ""}`} aria-pressed={pendingOnly} onClick={() => setPendingOnly(!pendingOnly)}>{pendingCount ? `${pendingCount} para aprovar` : "Nenhuma aprovação pendente"}{pendingOnly && " · Ver todos"}</button><div>{role === "equipe" && <button className="primary-button" disabled={feedContents.length >= 8} title={feedContents.length >= 8 ? "Limite máximo de 8 posts atingido para este mês" : undefined} onClick={() => { if (feedContents.length >= 8) { alert("Este cliente já atingiu o limite de 8 posts no feed para este mês. Exclua um post para adicionar outro, ou crie um Story."); return; } setNewFormat("arte"); setNewDate(`${activeMonthKey}-01`); setNewOpen(true); }}><Plus size={17} /> {feedContents.length >= 8 ? "Feed completo (8/8)" : "Novo conteúdo"}</button>}<button className="stories-shortcut" onClick={() => navigate("stories")}><span className="story-nav-icon" /> Stories <ArrowRight size={14} /></button></div></div>
+            <div className="feed-toolbar"><button className={`pending-filter ${pendingOnly ? "active" : ""}`} aria-pressed={pendingOnly} onClick={() => setPendingOnly(!pendingOnly)}>{pendingCount ? `${pendingCount} para aprovar` : "Nenhuma aprovação pendente"}{pendingOnly && " · Ver todos"}</button><div>{role === "equipe" && <button className="primary-button" onClick={() => { setNewFormat("arte"); setNewDate(`${activeMonthKey}-01`); setNewOpen(true); }}><Plus size={17} /> Novo conteúdo</button>}<button className="stories-shortcut" onClick={() => navigate("stories")}><span className="story-nav-icon" /> Stories <ArrowRight size={14} /></button></div></div>
             {role === "equipe" && <div className="team-note"><strong>Visão da equipe</strong><span>Itens em preparação são visíveis apenas aqui. Arraste qualquer card para mudar sua posição e reordenar automaticamente a numeração do feed (máx. 8 posts).</span></div>}
             <div className="section-heading">
               <div>
@@ -1135,7 +1125,7 @@ export default function Portal({
         <span className="section-kicker">ÁREA DA EQUIPE</span><h2>Novo conteúdo</h2>
         <p>Adicione a peça final para vê-la na prévia do feed. O conteúdo começa em preparação.</p>
         <label htmlFor="new-title">Título</label><input id="new-title" value={newTitle} onChange={(event) => setNewTitle(event.target.value)} required placeholder="Tema da publicação" />
-        <label htmlFor="new-format">Formato</label><select id="new-format" value={newFormat} onChange={(event) => { setNewFormat(event.target.value as ContentFormat); setNewMediaFiles([]); setNewMediaError(""); }}><option value="arte">Arte</option><option value="carrossel">Carrossel</option><option value="reels">Reels / vídeo</option><option value="story">Story original</option></select>
+        <label htmlFor="new-format">Formato</label><select id="new-format" value={newFormat} onChange={(event) => { setNewFormat(event.target.value as ContentFormat); setNewMediaFiles([]); setNewMediaError(""); }}><option value="arte">Arte</option><option value="estatico">Estático</option><option value="carrossel">Carrossel</option><option value="reels">Reels / vídeo</option><option value="story">Story original</option></select>
         <label htmlFor="new-date">Data prevista</label><input id="new-date" type="date" value={newDate} onChange={(event) => setNewDate(event.target.value)} required />
         <label htmlFor="new-caption">Legenda</label><textarea id="new-caption" value={newCaption} onChange={(event) => setNewCaption(event.target.value)} rows={3} />
         <label htmlFor="new-media">Arquivo da publicação</label><input id="new-media" className="media-file-input" type="file" accept={mediaAccept(newFormat)} multiple={newFormat === "carrossel"} onChange={(event) => { setNewMediaFiles(Array.from(event.target.files ?? [])); setNewMediaError(""); }} />

@@ -15,7 +15,7 @@ Um portal para a agência Nurea apresentar o planejamento mensal, mostrar os con
 
 ## Formatos
 
-- Arte estática, carrossel e Reels/vídeo aparecem na grade do feed.
+- Arte, Estático (incluído em 08/12/2026; uma imagem, como Arte), carrossel e Reels/vídeo aparecem na grade do feed.
 - Story original tem área própria, fora da grade, mas usa o mesmo fluxo de aprovação e ajustes.
 - Compartilhar no Story um post já publicado no feed usando o Instagram não cria nova peça nem nova aprovação; pode ser marcado como tarefa operacional ligada ao post.
 - Story criado do zero é conteúdo novo cobrado como tal. Ainda é preciso decidir se ocupa uma unidade do pacote ou é extra.
@@ -27,7 +27,7 @@ Um portal para a agência Nurea apresentar o planejamento mensal, mostrar os con
 - Link direto ao espaço do cliente após autenticação. Equipe vê todos; cliente vê apenas os seus dados.
 - Na demonstração local, a equipe pode trocar o espaço ativo pelo cartão lateral entre cinco clientes nomeados pela Nurea. Cada espaço tem posts, Story, planejamento e logo independentes. Os conteúdos de exemplo são genéricos e não representam publicações reais.
 - Conteúdos é a tela principal. Toda arte é clicável; a grade usa três colunas no desktop e duas no celular para dar mais destaque às peças, mantendo a proporção 3:4.
-- Na criação, a equipe escolhe formato, data, legenda e pode selecionar a mídia principal no computador. Arte usa uma imagem; carrossel, até dez imagens ordenadas; Reels, um vídeo; Story original, uma imagem ou vídeo. A grade e o detalhe mostram o arquivo escolhido, e o tipo de publicação fica legível na grade. Ao editar, a equipe pode trocar formato e mídia; uma mídia incompatível com o novo formato exige substituição.
+- Na criação, a equipe escolhe formato, data, legenda e pode selecionar a mídia principal no computador. Arte e Estático usam uma imagem; carrossel, até dez imagens ordenadas; Reels, um vídeo; Story original, uma imagem ou vídeo. A grade e o detalhe mostram o arquivo escolhido, e o tipo de publicação fica legível na grade. Ao editar, a equipe pode trocar formato e mídia; uma mídia incompatível com o novo formato exige substituição.
 - Detalhe em estilo de cartão simplificado: data da postagem em destaque acima da capa; mídia; legenda como um único bloco, incluindo eventual chamada para ação no próprio texto; anexos; status, histórico e ação contextual Aprovar/Pedir ajuste. A equipe pode editar data e legenda. No celular, detalhe em tela cheia.
 - Um vídeo anexado pode ser selecionado na lista de anexos e reproduzido com controles no próprio detalhe. A equipe pode enviar uma imagem de capa específica para esse anexo; ela aparece antes do play e, se o vídeo for a mídia visual usada pelo card, também no feed. Sem capa personalizada, usa-se um frame extraído quando o navegador o decodifica. Ao enviar um vídeo, o primeiro frame vira automaticamente a capa (salva no Storage); vídeos antigos sem capa mostram o primeiro frame gerado no navegador. No detalhe, vídeos aparecem no formato vertical 9:16 do Reels, sem corte. Desde 08/12/2026 a equipe também pode escolher um frame do próprio vídeo como capa (barra de tempo, passos de 1 s e de um frame); o frame vira uma imagem de capa salva como anexo e segue para o ajuste de enquadramento 3:4.
 - A tela principal tem cabeçalho claro e compacto com nome, logo circular e mês em foco. A logo pode ser ampliada por qualquer perfil; a equipe pode trocá-la e ajustar zoom e posição dentro do círculo, com aro opcional. Os ajustes são específicos de cada cliente.

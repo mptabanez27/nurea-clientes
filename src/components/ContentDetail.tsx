@@ -615,7 +615,7 @@ export default function ContentDetail({ content, clientName, clientLogo, clientS
             {editOpen && role === "equipe" ? <form className="edit-form content-edit" onSubmit={saveEdit}>
               <label>Título<input value={editTitle} onChange={(event) => setEditTitle(event.target.value)} required /></label>
               <label>Categoria<input value={editCategory} onChange={event => setEditCategory(event.target.value)} /></label>
-              <label>Tipo de conteúdo<select value={editFormat} onChange={(event) => { setEditFormat(event.target.value as ContentFormat); setEditMediaFiles([]); setEditMediaError(""); }}><option value="arte">Arte</option><option value="carrossel">Carrossel</option><option value="reels">Reels / vídeo</option><option value="story">Story original</option></select></label>
+              <label>Tipo de conteúdo<select value={editFormat} onChange={(event) => { setEditFormat(event.target.value as ContentFormat); setEditMediaFiles([]); setEditMediaError(""); }}><option value="arte">Arte</option><option value="estatico">Estático</option><option value="carrossel">Carrossel</option><option value="reels">Reels / vídeo</option><option value="story">Story original</option></select></label>
               <label>Data da postagem<input type="date" value={editDate} onChange={(event) => setEditDate(event.target.value)} required /></label>
               <label>Legenda completa<textarea value={editCaption} onChange={(event) => setEditCaption(event.target.value)} rows={8} /></label>
               <label>Link da publicação<input type="url" value={editPublishedUrl} onChange={event => setEditPublishedUrl(event.target.value)} placeholder="https://www.instagram.com/p/..." /></label>
